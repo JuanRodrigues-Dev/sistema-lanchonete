@@ -1,0 +1,63 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: lanchonete-postgres-dev
+    restart: unless-stopped
+    env_file:
+      - path: .env.dev
+        required: false
+      - path: .env
+        required: false
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-lanchonete_db}
+      POSTGRES_USER: ${POSTGRES_USER:-lanchonete_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lanchonete123}
+    ports:
+      - "5432:5432"
+    volumes:
+      - lanchonete_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lanchonete_app} -d ${POSTGRES_DB:-lanchonete_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./apps/lanchonete-backend
+    container_name: lanchonete-backend-dev
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env.dev
+        required: false
+      - path: .env
+        required: false
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-lanchonete_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-lanchonete_app}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-lanchonete123}
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build: ./apps/lanchonete-frontend
+    container_name: lanchonete-frontend-dev
+    restart: unless-stopped
+
+  gateway:
+    image: nginx:1.27-alpine
+    container_name: lanchonete-gateway-dev
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - backend
+      - frontend
+
+volumes:
+  lanchonete_postgres_data:

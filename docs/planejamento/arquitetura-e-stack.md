@@ -75,3 +75,4 @@ Logo oficial salva em [logo-explosao-de-sabor.jpg](../assets/logo-explosao-de-sa
 - **Branches de trabalho:** sempre a partir da `development` no formato `feature/T{id}-{descricao-curta}`, `fix/T{id}-{descricao}` ou `docs/T{id}-{descricao}`.
 - **Commits:** Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
 - **Pull Requests:** sempre com base `development`, revisados e testados pelo outro desenvolvedor antes do merge.
+- **Agent Log:** ao concluir cada task com auxílio de agente de IA, acrescentar uma entrada em `docs/agentes/AAAA-MM.md` contendo data, ID da task, branch, arquivos alterados, decisões tomadas, validação realizada e pontos pendentes de revisão.
