@@ -1,0 +1,46 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+@theme {
+  /* Paleta oficial extraída da logo Explosão de Sabor */
+  --color-brand-50: #fef2f2;
+  --color-brand-100: #fee2e2;
+  --color-brand-500: #ef2b24;
+  --color-brand-600: #d91e18;
+  --color-brand-700: #b01410;
+  --color-brand-900: #45100d;
+  --color-brand-950: #231412;
+
+  --color-cheddar-100: #fef3c7;
+  --color-cheddar-400: #ffc933;
+  --color-cheddar-500: #ffb800;
+  --color-cheddar-600: #d99b00;
+
+  --color-brasa-100: #ffedd5;
+  --color-brasa-500: #f26419;
+  --color-brasa-600: #d94e07;
+
+  --color-alface-100: #e6f6ea;
+  --color-alface-600: #2e9e47;
+  --color-alface-700: #227a36;
+
+  --color-surface-bg: #faf8f5;
+  --color-surface-card: #ffffff;
+  --color-surface-border: #eae3dc;
+
+  --color-ink-900: #1f1614;
+  --color-ink-700: #3d2e2a;
+  --color-ink-500: #63544f;
+  --color-ink-400: #91807a;
+
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    font-family: var(--font-sans);
+  }
+}
