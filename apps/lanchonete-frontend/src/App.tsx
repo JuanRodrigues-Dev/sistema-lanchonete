@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import logoExplosao from './assets/logo-explosao-de-sabor.jpg'
 import LoginPage from './features/auth/LoginPage'
 import { ProtectedRoute } from './features/auth/ProtectedRoute'
+import CarrinhoPage from './features/carrinho/CarrinhoPage'
 import { BadgeStatus } from './shared/BadgeStatus'
 import { LayoutCliente } from './shared/LayoutCliente'
 import { LayoutInterno } from './shared/LayoutInterno'
@@ -62,9 +63,10 @@ export default function App() {
       {/* Área pública do Cliente (RN01 — sem login) */}
       <Route element={<LayoutCliente />}>
         <Route path="/" element={<CardapioPlaceholder />} />
+        <Route path="/carrinho" element={<CarrinhoPage />} />
         <Route
-          path="/carrinho"
-          element={<ModuloEmConstrucao descricao="O carrinho de compras será implementado na T11." />}
+          path="/checkout"
+          element={<ModuloEmConstrucao descricao="O checkout online será implementado na T12." />}
         />
         <Route
           path="/pedido/acompanhar"
