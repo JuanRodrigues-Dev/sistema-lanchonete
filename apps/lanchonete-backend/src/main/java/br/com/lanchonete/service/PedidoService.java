@@ -1,0 +1,311 @@
+package br.com.lanchonete.service;
+
+import br.com.lanchonete.config.UsuarioPrincipal;
+import br.com.lanchonete.model.dto.CancelarPedidoClienteRequest;
+import br.com.lanchonete.model.dto.ConfiguracaoLojaResponse;
+import br.com.lanchonete.model.dto.CriarPedidoRequest;
+import br.com.lanchonete.model.dto.PedidoResponse;
+import br.com.lanchonete.model.entity.Cliente;
+import br.com.lanchonete.model.entity.Cupom;
+import br.com.lanchonete.model.entity.FormaConsumo;
+import br.com.lanchonete.model.entity.FormaPagamento;
+import br.com.lanchonete.model.entity.ItemPedido;
+import br.com.lanchonete.model.entity.OrigemPedido;
+import br.com.lanchonete.model.entity.Pagamento;
+import br.com.lanchonete.model.entity.PapelUsuario;
+import br.com.lanchonete.model.entity.Pedido;
+import br.com.lanchonete.model.entity.Produto;
+import br.com.lanchonete.model.entity.StatusPagamento;
+import br.com.lanchonete.model.entity.StatusPedido;
+import br.com.lanchonete.model.entity.Usuario;
+import br.com.lanchonete.repository.ClienteRepository;
+import br.com.lanchonete.repository.PedidoRepository;
+import br.com.lanchonete.repository.ProdutoRepository;
+import br.com.lanchonete.repository.UsuarioRepository;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class PedidoService {
+
+    private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
+    private final PedidoRepository pedidoRepository;
+    private final ClienteRepository clienteRepository;
+    private final ProdutoRepository produtoRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final CupomService cupomService;
+    private final ConfiguracaoLojaService configuracaoLojaService;
+
+    public PedidoService(
+            PedidoRepository pedidoRepository,
+            ClienteRepository clienteRepository,
+            ProdutoRepository produtoRepository,
+            UsuarioRepository usuarioRepository,
+            CupomService cupomService,
+            ConfiguracaoLojaService configuracaoLojaService
+    ) {
+        this.pedidoRepository = pedidoRepository;
+        this.clienteRepository = clienteRepository;
+        this.produtoRepository = produtoRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.cupomService = cupomService;
+        this.configuracaoLojaService = configuracaoLojaService;
+    }
+
+    @Transactional
+    public PedidoResponse criar(CriarPedidoRequest request, UsuarioPrincipal principal) {
+        OrigemPedido origem = request.origem() != null ? request.origem() : OrigemPedido.ONLINE;
+        ConfiguracaoLojaResponse configLoja = configuracaoLojaService.obter();
+
+        Usuario atendente = validarOrigemEObterAtendente(origem, principal, configLoja);
+        validarDadosCondicionaisDeConsumo(request);
+
+        Cliente cliente = resolverCliente(request.cliente(), origem);
+
+        Pedido pedido = new Pedido();
+        pedido.setOrigem(origem);
+        pedido.setFormaConsumo(request.formaConsumo());
+        pedido.setCliente(cliente);
+        pedido.setUsuarioAtendente(atendente);
+        pedido.setStatus(origem == OrigemPedido.PRESENCIAL ? StatusPedido.CONFIRMADO : StatusPedido.NOVO_PEDIDO);
+
+        preencherLocalOuEndereco(pedido, request, configLoja);
+
+        BigDecimal subtotal = ZERO;
+        for (CriarPedidoRequest.ItemPedidoInput itemInput : request.itens()) {
+            Produto produto = produtoRepository.findByIdWithCategoria(itemInput.produtoId())
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Produto #" + itemInput.produtoId() + " não encontrado."
+                    ));
+
+            if (!produto.isDisponivel()) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "O produto '" + produto.getNome() + "' não está disponível no momento."
+                );
+            }
+
+            BigDecimal precoUnitario = produto.getPreco().setScale(2, RoundingMode.HALF_UP);
+            BigDecimal totalItem = precoUnitario.multiply(BigDecimal.valueOf(itemInput.quantidade()));
+            subtotal = subtotal.add(totalItem);
+
+            pedido.adicionarItem(new ItemPedido(
+                    produto,
+                    itemInput.quantidade(),
+                    precoUnitario,
+                    limparOpcional(itemInput.observacao())
+            ));
+        }
+
+        BigDecimal desconto = ZERO;
+        Cupom cupomAplicado = null;
+        String codigoCupom = limparOpcional(request.cupomCodigo());
+        if (codigoCupom != null) {
+            CupomService.ResultadoValidacaoCupom validacao = cupomService.validarECalcular(codigoCupom, subtotal);
+            cupomAplicado = validacao.cupom();
+            desconto = validacao.desconto();
+        }
+
+        BigDecimal total = subtotal.subtract(desconto).max(ZERO).add(pedido.getTaxaEntrega())
+                .setScale(2, RoundingMode.HALF_UP);
+
+        BigDecimal trocoPara = validarEResolverTroco(request, total);
+
+        pedido.setSubtotal(subtotal);
+        pedido.setDesconto(desconto);
+        pedido.setTotal(total);
+        pedido.setCupom(cupomAplicado);
+        pedido.definirPagamento(new Pagamento(request.formaPagamento(), total, trocoPara));
+
+        Pedido salvo = pedidoRepository.save(pedido);
+        return PedidoResponse.fromEntity(salvo);
+    }
+
+    @Transactional(readOnly = true)
+    public PedidoResponse consultarStatusCliente(Long id, String telefone) {
+        Pedido pedido = obterPedidoValidandoTelefoneCliente(id, telefone);
+        return PedidoResponse.fromEntity(pedido);
+    }
+
+    @Transactional
+    public PedidoResponse cancelarPeloCliente(Long id, CancelarPedidoClienteRequest request) {
+        Pedido pedido = obterPedidoValidandoTelefoneCliente(id, request.telefone());
+
+        if (pedido.getStatus() != StatusPedido.NOVO_PEDIDO
+                && pedido.getStatus() != StatusPedido.AGUARDANDO_CONFIRMACAO) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Este pedido não pode mais ser cancelado pelo cliente pois já foi confirmado pela lanchonete."
+            );
+        }
+
+        pedido.setStatus(StatusPedido.CANCELADO);
+        pedido.setMotivoCancelamento("Cancelado pelo cliente antes da confirmação (UC11).");
+        pedido.setDataCancelamento(Instant.now());
+        if (pedido.getPagamento() != null) {
+            pedido.getPagamento().setStatus(StatusPagamento.CANCELADO);
+        }
+
+        Pedido salvo = pedidoRepository.save(pedido);
+        return PedidoResponse.fromEntity(salvo);
+    }
+
+    private Usuario validarOrigemEObterAtendente(
+            OrigemPedido origem,
+            UsuarioPrincipal principal,
+            ConfiguracaoLojaResponse configLoja
+    ) {
+        if (origem == OrigemPedido.ONLINE) {
+            if (!configLoja.lojaAberta()) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "A loja está fechada para novos pedidos online no momento."
+                );
+            }
+            return null;
+        }
+
+        if (principal == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Pedidos presenciais exigem autenticação de Atendente."
+            );
+        }
+
+        if (principal.papel() != PapelUsuario.ATENDENTE && principal.papel() != PapelUsuario.ADMIN) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Apenas Atendentes ou Administradores podem registrar pedidos presenciais."
+            );
+        }
+
+        return usuarioRepository.findById(principal.id())
+                .filter(Usuario::isAtivo)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Usuário autenticado não encontrado ou inativo."
+                ));
+    }
+
+    private void validarDadosCondicionaisDeConsumo(CriarPedidoRequest request) {
+        if (request.formaConsumo() == FormaConsumo.LOCAL) {
+            if (request.mesaNumero() == null || request.mesaNumero() < 1) {
+                throw new ResponseStatusException(
+                        HttpStatus.UNPROCESSABLE_CONTENT,
+                        "Informe o número da mesa para consumo no local."
+                );
+            }
+            return;
+        }
+
+        if (request.formaConsumo() == FormaConsumo.ENTREGA) {
+            CriarPedidoRequest.EnderecoInput end = request.endereco();
+            if (end == null
+                    || limparOpcional(end.rua()) == null
+                    || limparOpcional(end.numero()) == null
+                    || limparOpcional(end.bairro()) == null) {
+                throw new ResponseStatusException(
+                        HttpStatus.UNPROCESSABLE_CONTENT,
+                        "Rua, número e bairro são obrigatórios para pedidos de entrega."
+                );
+            }
+        }
+    }
+
+    private void preencherLocalOuEndereco(
+            Pedido pedido,
+            CriarPedidoRequest request,
+            ConfiguracaoLojaResponse configLoja
+    ) {
+        if (request.formaConsumo() == FormaConsumo.LOCAL) {
+            pedido.setMesaNumero(request.mesaNumero());
+            pedido.setTaxaEntrega(ZERO);
+            return;
+        }
+
+        if (request.formaConsumo() == FormaConsumo.ENTREGA && request.endereco() != null) {
+            pedido.setEnderecoRua(limparOpcional(request.endereco().rua()));
+            pedido.setEnderecoNumero(limparOpcional(request.endereco().numero()));
+            pedido.setEnderecoBairro(limparOpcional(request.endereco().bairro()));
+            pedido.setEnderecoComplemento(limparOpcional(request.endereco().complemento()));
+            pedido.setPontoReferencia(limparOpcional(request.endereco().pontoReferencia()));
+            pedido.setTaxaEntrega(configLoja.taxaEntregaPadrao().setScale(2, RoundingMode.HALF_UP));
+            return;
+        }
+
+        pedido.setTaxaEntrega(ZERO);
+    }
+
+    private BigDecimal validarEResolverTroco(CriarPedidoRequest request, BigDecimal total) {
+        if (request.trocoPara() == null) {
+            return null;
+        }
+
+        if (request.formaConsumo() != FormaConsumo.ENTREGA
+                || request.formaPagamento() != FormaPagamento.DINHEIRO) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "Troco só pode ser solicitado para pedidos de entrega pagos em dinheiro."
+            );
+        }
+
+        BigDecimal troco = request.trocoPara().setScale(2, RoundingMode.HALF_UP);
+        if (troco.compareTo(total) < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "O valor informado para troco não pode ser menor que o total do pedido."
+            );
+        }
+        return troco;
+    }
+
+    private Cliente resolverCliente(CriarPedidoRequest.ClienteInput input, OrigemPedido origem) {
+        String nomeLimpo = input.nome().trim();
+        String digitos = TelefoneUtils.extrairSomenteDigitos(input.telefone());
+
+        // No balcão presencial o telefone é opcional: gera identificador único sem sobrescrever outros clientes
+        if (origem == OrigemPedido.PRESENCIAL && (digitos.isEmpty() || digitos.matches("^0+$"))) {
+            String chavePresencial = "PRES-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+            return clienteRepository.save(new Cliente(nomeLimpo, chavePresencial));
+        }
+
+        String telefoneNormalizado = TelefoneUtils.normalizarObrigatorio(input.telefone());
+        return clienteRepository.findByTelefone(telefoneNormalizado)
+                .map(existente -> {
+                    existente.setNome(nomeLimpo);
+                    return clienteRepository.save(existente);
+                })
+                .orElseGet(() -> clienteRepository.save(new Cliente(nomeLimpo, telefoneNormalizado)));
+    }
+
+    private Pedido obterPedidoValidandoTelefoneCliente(Long id, String telefoneInformado) {
+        String telefoneNormalizado = TelefoneUtils.normalizarObrigatorio(telefoneInformado);
+        Pedido pedido = pedidoRepository.findByIdDetalhado(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Pedido não encontrado para os dados informados."
+                ));
+
+        if (!telefoneNormalizado.equals(pedido.getCliente().getTelefone())) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Pedido não encontrado para os dados informados."
+            );
+        }
+        return pedido;
+    }
+
+    private String limparOpcional(String valor) {
+        if (valor == null) return null;
+        String limpo = valor.trim();
+        return limpo.isEmpty() ? null : limpo;
+    }
+}
