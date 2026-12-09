@@ -7,6 +7,8 @@ import ProdutoDetalhePage from './features/cardapio/ProdutoDetalhePage'
 import CarrinhoPage from './features/carrinho/CarrinhoPage'
 import CheckoutPage from './features/checkout/CheckoutPage'
 import AcompanharPedidoPage from './features/acompanhamento/AcompanharPedidoPage'
+import MeusPedidosPage from './features/atendente/MeusPedidosPage'
+import NovoPedidoPresencialPage from './features/atendente/NovoPedidoPresencialPage'
 import PainelBalcaoPage from './features/balcao/PainelBalcaoPage'
 import FilaCozinhaPage from './features/cozinha/FilaCozinhaPage'
 import { LayoutCliente } from './shared/LayoutCliente'
@@ -49,16 +51,16 @@ export default function App() {
         <Route
           path="/atendente/novo-pedido"
           element={
-            <ProtectedRoute papeis={['ATENDENTE']}>
-              <ModuloEmConstrucao descricao="O PDV presencial do Atendente será implementado na T18." />
+            <ProtectedRoute papeis={['ATENDENTE', 'ADMIN']}>
+              <NovoPedidoPresencialPage />
             </ProtectedRoute>
           }
         />
         <Route
           path="/atendente/meus-pedidos"
           element={
-            <ProtectedRoute papeis={['ATENDENTE']}>
-              <ModuloEmConstrucao descricao="A lista de pedidos presenciais será implementada na T18." />
+            <ProtectedRoute papeis={['ATENDENTE', 'ADMIN']}>
+              <MeusPedidosPage />
             </ProtectedRoute>
           }
         />
