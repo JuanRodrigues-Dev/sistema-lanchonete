@@ -1,18 +1,13 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { ClipboardList, ShoppingBag, UtensilsCrossed } from 'lucide-react'
 import logoExplosao from '../assets/logo-explosao-de-sabor.jpg'
+import { useCarrinho } from '../features/carrinho/useCarrinho'
 
 const ANO_ATUAL = new Date().getFullYear()
 
-interface LayoutClienteProps {
-  quantidadeCarrinho?: number
-  totalCarrinho?: number
-}
+export function LayoutCliente() {
+  const { quantidadeTotal, total } = useCarrinho()
 
-export function LayoutCliente({
-  quantidadeCarrinho = 0,
-  totalCarrinho = 0,
-}: LayoutClienteProps) {
   return (
     <div className="flex min-h-screen flex-col bg-surface-bg text-ink-900">
       <header className="sticky top-0 z-30 bg-brand-600 text-white shadow-md">
@@ -69,9 +64,9 @@ export function LayoutCliente({
             >
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
               <span>Carrinho</span>
-              {quantidadeCarrinho > 0 && (
+              {quantidadeTotal > 0 && (
                 <span className="rounded-full bg-brand-950 px-2 py-0.5 text-xs font-bold text-cheddar-400">
-                  {quantidadeCarrinho} • R$ {totalCarrinho.toFixed(2)}
+                  {quantidadeTotal} • R$ {total.toFixed(2)}
                 </span>
               )}
             </Link>

@@ -1,50 +1,14 @@
-import { Flame, UtensilsCrossed } from 'lucide-react'
+import { UtensilsCrossed } from 'lucide-react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import logoExplosao from './assets/logo-explosao-de-sabor.jpg'
 import LoginPage from './features/auth/LoginPage'
 import { ProtectedRoute } from './features/auth/ProtectedRoute'
-import { BadgeStatus } from './shared/BadgeStatus'
+import CardapioPage from './features/cardapio/CardapioPage'
+import ProdutoDetalhePage from './features/cardapio/ProdutoDetalhePage'
+import CarrinhoPage from './features/carrinho/CarrinhoPage'
+import CheckoutPage from './features/checkout/CheckoutPage'
 import { LayoutCliente } from './shared/LayoutCliente'
 import { LayoutInterno } from './shared/LayoutInterno'
 import { EmptyState } from './shared/feedback/EmptyState'
-import { useToast } from './shared/feedback/useToast'
-
-function CardapioPlaceholder() {
-  const { notificar } = useToast()
-
-  return (
-    <section className="mx-auto max-w-2xl rounded-2xl border border-surface-border bg-surface-card p-8 text-center shadow-sm">
-      <img
-        src={logoExplosao}
-        alt="Explosão de Sabor"
-        className="mx-auto mb-5 h-32 w-32 rounded-2xl border-4 border-brand-600 object-cover shadow-md"
-      />
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-cheddar-100 px-3 py-1 text-xs font-bold text-brasa-600">
-        <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-        Sprint 1 concluída — Layouts e Auth RTR ativos
-      </span>
-      <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-ink-900">
-        Cardápio Explosão de Sabor
-      </h1>
-      <p className="mt-2 text-sm text-ink-500">
-        Na Sprint 2 esta página exibirá o cardápio digital completo com categorias, busca, carrinho
-        e checkout online.
-      </p>
-      <div className="mt-5 flex flex-wrap justify-center gap-2">
-        <BadgeStatus status="DISPONIVEL" />
-        <BadgeStatus status="EM_PREPARO" />
-        <BadgeStatus status="PAGO" />
-      </div>
-      <button
-        type="button"
-        onClick={() => notificar('Sistema de notificações ativo!')}
-        className="mt-6 cursor-pointer rounded-lg bg-brand-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-brand-700"
-      >
-        Testar notificação
-      </button>
-    </section>
-  )
-}
 
 function ModuloEmConstrucao({ descricao }: { descricao: string }) {
   return (
@@ -61,13 +25,18 @@ export default function App() {
     <Routes>
       {/* Área pública do Cliente (RN01 — sem login) */}
       <Route element={<LayoutCliente />}>
-        <Route path="/" element={<CardapioPlaceholder />} />
-        <Route
-          path="/carrinho"
-          element={<ModuloEmConstrucao descricao="O carrinho de compras será implementado na T11." />}
-        />
+        <Route path="/" element={<CardapioPage />} />
+        <Route path="/produto/:id" element={<ProdutoDetalhePage />} />
+        <Route path="/carrinho" element={<CarrinhoPage />} />
+        <Route path="/checkout" element={<CheckoutPage />} />
         <Route
           path="/pedido/acompanhar"
+          element={
+            <ModuloEmConstrucao descricao="O acompanhamento em tempo real (SSE) será implementado na T15." />
+          }
+        />
+        <Route
+          path="/pedido/:id/acompanhar"
           element={
             <ModuloEmConstrucao descricao="O acompanhamento em tempo real (SSE) será implementado na T15." />
           }
