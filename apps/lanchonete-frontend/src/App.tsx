@@ -5,6 +5,7 @@ import { ProtectedRoute } from './features/auth/ProtectedRoute'
 import CardapioPage from './features/cardapio/CardapioPage'
 import ProdutoDetalhePage from './features/cardapio/ProdutoDetalhePage'
 import CarrinhoPage from './features/carrinho/CarrinhoPage'
+import CheckoutPage from './features/checkout/CheckoutPage'
 import { LayoutCliente } from './shared/LayoutCliente'
 import { LayoutInterno } from './shared/LayoutInterno'
 import { EmptyState } from './shared/feedback/EmptyState'
@@ -27,12 +28,15 @@ export default function App() {
         <Route path="/" element={<CardapioPage />} />
         <Route path="/produto/:id" element={<ProdutoDetalhePage />} />
         <Route path="/carrinho" element={<CarrinhoPage />} />
-        <Route
-          path="/checkout"
-          element={<ModuloEmConstrucao descricao="O checkout online será implementado na T12." />}
-        />
+        <Route path="/checkout" element={<CheckoutPage />} />
         <Route
           path="/pedido/acompanhar"
+          element={
+            <ModuloEmConstrucao descricao="O acompanhamento em tempo real (SSE) será implementado na T15." />
+          }
+        />
+        <Route
+          path="/pedido/:id/acompanhar"
           element={
             <ModuloEmConstrucao descricao="O acompanhamento em tempo real (SSE) será implementado na T15." />
           }
