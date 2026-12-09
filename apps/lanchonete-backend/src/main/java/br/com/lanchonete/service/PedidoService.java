@@ -62,6 +62,7 @@ public class PedidoService {
     private final UsuarioRepository usuarioRepository;
     private final CupomService cupomService;
     private final ConfiguracaoLojaService configuracaoLojaService;
+    private final EventoSseService eventoSseService;
 
     public PedidoService(
             PedidoRepository pedidoRepository,
@@ -69,7 +70,8 @@ public class PedidoService {
             ProdutoRepository produtoRepository,
             UsuarioRepository usuarioRepository,
             CupomService cupomService,
-            ConfiguracaoLojaService configuracaoLojaService
+            ConfiguracaoLojaService configuracaoLojaService,
+            EventoSseService eventoSseService
     ) {
         this.pedidoRepository = pedidoRepository;
         this.clienteRepository = clienteRepository;
@@ -77,6 +79,7 @@ public class PedidoService {
         this.usuarioRepository = usuarioRepository;
         this.cupomService = cupomService;
         this.configuracaoLojaService = configuracaoLojaService;
+        this.eventoSseService = eventoSseService;
     }
 
     @Transactional
@@ -146,7 +149,7 @@ public class PedidoService {
         pedido.definirPagamento(new Pagamento(request.formaPagamento(), total, trocoPara));
 
         Pedido salvo = pedidoRepository.save(pedido);
-        return PedidoResponse.fromEntity(salvo);
+        return publicarERetornar("CRIADO", salvo);
     }
 
     @Transactional(readOnly = true)
@@ -251,7 +254,7 @@ public class PedidoService {
         }
 
         Pedido salvo = pedidoRepository.save(pedido);
-        return PedidoResponse.fromEntity(salvo);
+        return publicarERetornar("CANCELADO", salvo);
     }
 
     @Transactional
@@ -275,7 +278,7 @@ public class PedidoService {
         pedido.setStatus(StatusPedido.AGUARDANDO_CONFIRMACAO);
         pedido.setUsuarioBalcao(operador);
 
-        return PedidoResponse.fromEntity(pedidoRepository.saveAndFlush(pedido));
+        return publicarERetornar("ASSUMIDO", pedidoRepository.saveAndFlush(pedido));
     }
 
     @Transactional
@@ -314,7 +317,7 @@ public class PedidoService {
             pedido.setHoraChegadaCozinha(Instant.now());
         }
 
-        return PedidoResponse.fromEntity(pedidoRepository.saveAndFlush(pedido));
+        return publicarERetornar("CONFIRMADO", pedidoRepository.saveAndFlush(pedido));
     }
 
     @Transactional
@@ -345,7 +348,7 @@ public class PedidoService {
         }
 
         pedido.setHoraChegadaCozinha(Instant.now());
-        return PedidoResponse.fromEntity(pedidoRepository.saveAndFlush(pedido));
+        return publicarERetornar("ENCAMINHADO_COZINHA", pedidoRepository.saveAndFlush(pedido));
     }
 
     @Transactional
@@ -367,7 +370,7 @@ public class PedidoService {
         }
 
         pedido.setStatus(StatusPedido.EM_PREPARO);
-        return PedidoResponse.fromEntity(pedidoRepository.saveAndFlush(pedido));
+        return publicarERetornar("EM_PREPARO", pedidoRepository.saveAndFlush(pedido));
     }
 
     @Transactional
@@ -382,7 +385,7 @@ public class PedidoService {
         }
 
         pedido.setStatus(StatusPedido.CONCLUIDO);
-        return PedidoResponse.fromEntity(pedidoRepository.saveAndFlush(pedido));
+        return publicarERetornar("CONCLUIDO", pedidoRepository.saveAndFlush(pedido));
     }
 
     @Transactional
@@ -399,7 +402,7 @@ public class PedidoService {
         }
 
         pedido.setStatus(esperado);
-        return PedidoResponse.fromEntity(pedidoRepository.saveAndFlush(pedido));
+        return publicarERetornar("STATUS_AVANCADO", pedidoRepository.saveAndFlush(pedido));
     }
 
     @Transactional
@@ -434,7 +437,13 @@ public class PedidoService {
             pedido.getPagamento().setStatus(StatusPagamento.CANCELADO);
         }
 
-        return PedidoResponse.fromEntity(pedidoRepository.saveAndFlush(pedido));
+        return publicarERetornar("CANCELADO", pedidoRepository.saveAndFlush(pedido));
+    }
+
+    private PedidoResponse publicarERetornar(String acao, Pedido salvo) {
+        PedidoResponse resposta = PedidoResponse.fromEntity(salvo);
+        eventoSseService.notificarPedidoAtualizado(acao, resposta);
+        return resposta;
     }
 
     private Usuario validarOrigemEObterAtendente(
