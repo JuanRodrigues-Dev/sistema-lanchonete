@@ -30,6 +30,9 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -41,6 +44,8 @@ class PagamentoServiceTest {
     private PagamentoRepository pagamentoRepository;
     @Mock
     private UsuarioRepository usuarioRepository;
+    @Mock
+    private EventoSseService eventoSseService;
 
     private PagamentoService pagamentoService;
     private Usuario balcao;
@@ -48,7 +53,12 @@ class PagamentoServiceTest {
 
     @BeforeEach
     void setUp() {
-        pagamentoService = new PagamentoService(pedidoRepository, pagamentoRepository, usuarioRepository);
+        pagamentoService = new PagamentoService(
+                pedidoRepository,
+                pagamentoRepository,
+                usuarioRepository,
+                eventoSseService
+        );
         balcao = new Usuario("Operador Balcão", "balcao.demo", "hash", PapelUsuario.BALCAO);
         ReflectionTestUtils.setField(balcao, "id", 10L);
         principalBalcao = new UsuarioPrincipal(10L, "balcao.demo", "Operador Balcão", PapelUsuario.BALCAO);
@@ -77,6 +87,7 @@ class PagamentoServiceTest {
         PedidoResponse quitado = pagamentoService.registrarPagamento(15L, principalBalcao);
         assertThat(quitado.pagamento().status()).isEqualTo(StatusPagamento.PAGO);
         assertThat(quitado.pagamento().dataConfirmacao()).isNotNull();
+        verify(eventoSseService, atLeastOnce()).notificarPedidoAtualizado(eq("PAGAMENTO_ATUALIZADO"), any(PedidoResponse.class));
 
         // Pagamento já PAGO não pode ser registrado novamente nem virar FIADO
         assertThatThrownBy(() -> pagamentoService.registrarPagamento(15L, principalBalcao))

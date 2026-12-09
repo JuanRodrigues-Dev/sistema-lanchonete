@@ -39,6 +39,8 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -56,6 +58,8 @@ class PedidoServiceTest {
     private CupomService cupomService;
     @Mock
     private ConfiguracaoLojaService configuracaoLojaService;
+    @Mock
+    private EventoSseService eventoSseService;
 
     private PedidoService pedidoService;
     private Produto burger;
@@ -68,7 +72,8 @@ class PedidoServiceTest {
                 produtoRepository,
                 usuarioRepository,
                 cupomService,
-                configuracaoLojaService
+                configuracaoLojaService,
+                eventoSseService
         );
         Categoria cat = new Categoria("Hambúrgueres");
         burger = new Produto("Explosão Clássico", "Desc", null, new BigDecimal("25.00"), true, cat);
@@ -112,6 +117,7 @@ class PedidoServiceTest {
         assertThat(res.itens().get(0).observacao()).isEqualTo("Sem cebola");
         assertThat(res.pagamento().status()).isEqualTo(StatusPagamento.PENDENTE);
         assertThat(res.pagamento().trocoPara()).isEqualByComparingTo("100.00");
+        verify(eventoSseService).notificarPedidoAtualizado(eq("CRIADO"), any(PedidoResponse.class));
     }
 
     @Test

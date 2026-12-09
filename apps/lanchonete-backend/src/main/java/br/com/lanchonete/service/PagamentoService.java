@@ -23,15 +23,18 @@ public class PagamentoService {
     private final PedidoRepository pedidoRepository;
     private final PagamentoRepository pagamentoRepository;
     private final UsuarioRepository usuarioRepository;
+    private final EventoSseService eventoSseService;
 
     public PagamentoService(
             PedidoRepository pedidoRepository,
             PagamentoRepository pagamentoRepository,
-            UsuarioRepository usuarioRepository
+            UsuarioRepository usuarioRepository,
+            EventoSseService eventoSseService
     ) {
         this.pedidoRepository = pedidoRepository;
         this.pagamentoRepository = pagamentoRepository;
         this.usuarioRepository = usuarioRepository;
+        this.eventoSseService = eventoSseService;
     }
 
     @Transactional
@@ -53,7 +56,7 @@ public class PagamentoService {
         pagamento.setUsuarioResponsavel(operador);
         pagamentoRepository.saveAndFlush(pagamento);
 
-        return PedidoResponse.fromEntity(pedido);
+        return publicarERetornar(pedido);
     }
 
     @Transactional
@@ -81,7 +84,7 @@ public class PagamentoService {
         pagamento.setUsuarioResponsavel(operador);
         pagamentoRepository.saveAndFlush(pagamento);
 
-        return PedidoResponse.fromEntity(pedido);
+        return publicarERetornar(pedido);
     }
 
     @Transactional
@@ -107,7 +110,13 @@ public class PagamentoService {
         pagamento.setDataConfirmacao(request.status() == StatusPagamento.PAGO ? Instant.now() : null);
         pagamentoRepository.saveAndFlush(pagamento);
 
-        return PedidoResponse.fromEntity(pedido);
+        return publicarERetornar(pedido);
+    }
+
+    private PedidoResponse publicarERetornar(Pedido pedido) {
+        PedidoResponse resposta = PedidoResponse.fromEntity(pedido);
+        eventoSseService.notificarPedidoAtualizado("PAGAMENTO_ATUALIZADO", resposta);
+        return resposta;
     }
 
     private Pedido buscarPedidoComPagamento(Long pedidoId) {
