@@ -1,19 +1,24 @@
+import { Suspense, lazy } from 'react'
 import { UtensilsCrossed } from 'lucide-react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import LoginPage from './features/auth/LoginPage'
 import { ProtectedRoute } from './features/auth/ProtectedRoute'
 import CardapioPage from './features/cardapio/CardapioPage'
-import ProdutoDetalhePage from './features/cardapio/ProdutoDetalhePage'
-import CarrinhoPage from './features/carrinho/CarrinhoPage'
-import CheckoutPage from './features/checkout/CheckoutPage'
-import AcompanharPedidoPage from './features/acompanhamento/AcompanharPedidoPage'
-import MeusPedidosPage from './features/atendente/MeusPedidosPage'
-import NovoPedidoPresencialPage from './features/atendente/NovoPedidoPresencialPage'
-import PainelBalcaoPage from './features/balcao/PainelBalcaoPage'
-import FilaCozinhaPage from './features/cozinha/FilaCozinhaPage'
 import { LayoutCliente } from './shared/LayoutCliente'
 import { LayoutInterno } from './shared/LayoutInterno'
 import { EmptyState } from './shared/feedback/EmptyState'
+import { Skeleton } from './shared/feedback/Skeleton'
+
+const ProdutoDetalhePage = lazy(() => import('./features/cardapio/ProdutoDetalhePage'))
+const CarrinhoPage = lazy(() => import('./features/carrinho/CarrinhoPage'))
+const CheckoutPage = lazy(() => import('./features/checkout/CheckoutPage'))
+const AcompanharPedidoPage = lazy(() => import('./features/acompanhamento/AcompanharPedidoPage'))
+const LoginPage = lazy(() => import('./features/auth/LoginPage'))
+const NovoPedidoPresencialPage = lazy(
+  () => import('./features/atendente/NovoPedidoPresencialPage'),
+)
+const MeusPedidosPage = lazy(() => import('./features/atendente/MeusPedidosPage'))
+const PainelBalcaoPage = lazy(() => import('./features/balcao/PainelBalcaoPage'))
+const FilaCozinhaPage = lazy(() => import('./features/cozinha/FilaCozinhaPage'))
 
 function ModuloEmConstrucao({ descricao }: { descricao: string }) {
   return (
@@ -25,120 +30,131 @@ function ModuloEmConstrucao({ descricao }: { descricao: string }) {
   )
 }
 
+function CarregandoRota() {
+  return (
+    <div className="mx-auto max-w-5xl space-y-4 p-6">
+      <Skeleton className="h-14 w-full rounded-2xl" />
+      <Skeleton className="h-64 w-full rounded-2xl" />
+    </div>
+  )
+}
+
 export default function App() {
   return (
-    <Routes>
-      {/* Área pública do Cliente (RN01 — sem login) */}
-      <Route element={<LayoutCliente />}>
-        <Route path="/" element={<CardapioPage />} />
-        <Route path="/produto/:id" element={<ProdutoDetalhePage />} />
-        <Route path="/carrinho" element={<CarrinhoPage />} />
-        <Route path="/checkout" element={<CheckoutPage />} />
-        <Route path="/pedido/acompanhar" element={<AcompanharPedidoPage />} />
-        <Route path="/pedido/:id/acompanhar" element={<AcompanharPedidoPage />} />
-      </Route>
+    <Suspense fallback={<CarregandoRota />}>
+      <Routes>
+        {/* Área pública do Cliente (RN01 — sem login) */}
+        <Route element={<LayoutCliente />}>
+          <Route path="/" element={<CardapioPage />} />
+          <Route path="/produto/:id" element={<ProdutoDetalhePage />} />
+          <Route path="/carrinho" element={<CarrinhoPage />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/pedido/acompanhar" element={<AcompanharPedidoPage />} />
+          <Route path="/pedido/:id/acompanhar" element={<AcompanharPedidoPage />} />
+        </Route>
 
-      <Route path="/login" element={<LoginPage />} />
+        <Route path="/login" element={<LoginPage />} />
 
-      {/* Painéis internos protegidos */}
-      <Route
-        element={
-          <ProtectedRoute>
-            <LayoutInterno />
-          </ProtectedRoute>
-        }
-      >
+        {/* Painéis internos protegidos */}
         <Route
-          path="/atendente/novo-pedido"
           element={
-            <ProtectedRoute papeis={['ATENDENTE', 'ADMIN']}>
-              <NovoPedidoPresencialPage />
+            <ProtectedRoute>
+              <LayoutInterno />
             </ProtectedRoute>
           }
-        />
-        <Route
-          path="/atendente/meus-pedidos"
-          element={
-            <ProtectedRoute papeis={['ATENDENTE', 'ADMIN']}>
-              <MeusPedidosPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/balcao"
-          element={
-            <ProtectedRoute papeis={['BALCAO', 'ADMIN']}>
-              <PainelBalcaoPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/cozinha"
-          element={
-            <ProtectedRoute papeis={['COZINHA', 'ADMIN']}>
-              <FilaCozinhaPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/relatorios"
-          element={
-            <ProtectedRoute papeis={['ADMIN']}>
-              <ModuloEmConstrucao descricao="O painel de relatórios gerenciais será implementado na T21." />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/pedidos"
-          element={
-            <ProtectedRoute papeis={['ADMIN']}>
-              <ModuloEmConstrucao descricao="A consulta histórica paginada será implementada na T21." />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/produtos"
-          element={
-            <ProtectedRoute papeis={['ADMIN']}>
-              <ModuloEmConstrucao descricao="O cadastro de produtos será implementado na T20." />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/categorias"
-          element={
-            <ProtectedRoute papeis={['ADMIN']}>
-              <ModuloEmConstrucao descricao="O cadastro de categorias será implementado na T20." />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/cupons"
-          element={
-            <ProtectedRoute papeis={['ADMIN']}>
-              <ModuloEmConstrucao descricao="O gerenciamento de cupons será implementado na T20." />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/usuarios"
-          element={
-            <ProtectedRoute papeis={['ADMIN']}>
-              <ModuloEmConstrucao descricao="O gerenciamento de usuários da equipe será implementado na T20." />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/configuracoes"
-          element={
-            <ProtectedRoute papeis={['ADMIN']}>
-              <ModuloEmConstrucao descricao="As configurações da loja serão implementadas na T20." />
-            </ProtectedRoute>
-          }
-        />
-      </Route>
+        >
+          <Route
+            path="/atendente/novo-pedido"
+            element={
+              <ProtectedRoute papeis={['ATENDENTE', 'ADMIN']}>
+                <NovoPedidoPresencialPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/atendente/meus-pedidos"
+            element={
+              <ProtectedRoute papeis={['ATENDENTE', 'ADMIN']}>
+                <MeusPedidosPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/balcao"
+            element={
+              <ProtectedRoute papeis={['BALCAO', 'ADMIN']}>
+                <PainelBalcaoPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/cozinha"
+            element={
+              <ProtectedRoute papeis={['COZINHA', 'ADMIN']}>
+                <FilaCozinhaPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/relatorios"
+            element={
+              <ProtectedRoute papeis={['ADMIN']}>
+                <ModuloEmConstrucao descricao="O painel de relatórios gerenciais será implementado na T21." />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/pedidos"
+            element={
+              <ProtectedRoute papeis={['ADMIN']}>
+                <ModuloEmConstrucao descricao="A consulta histórica paginada será implementada na T21." />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/produtos"
+            element={
+              <ProtectedRoute papeis={['ADMIN']}>
+                <ModuloEmConstrucao descricao="O cadastro de produtos será implementado na T20." />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/categorias"
+            element={
+              <ProtectedRoute papeis={['ADMIN']}>
+                <ModuloEmConstrucao descricao="O cadastro de categorias será implementado na T20." />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/cupons"
+            element={
+              <ProtectedRoute papeis={['ADMIN']}>
+                <ModuloEmConstrucao descricao="O gerenciamento de cupons será implementado na T20." />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/usuarios"
+            element={
+              <ProtectedRoute papeis={['ADMIN']}>
+                <ModuloEmConstrucao descricao="O gerenciamento de usuários da equipe será implementado na T20." />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/configuracoes"
+            element={
+              <ProtectedRoute papeis={['ADMIN']}>
+                <ModuloEmConstrucao descricao="As configurações da loja serão implementadas na T20." />
+              </ProtectedRoute>
+            }
+          />
+        </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   )
 }
