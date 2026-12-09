@@ -1,5 +1,6 @@
 package br.com.lanchonete.config;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URI;
@@ -64,6 +65,7 @@ public class SecurityConfig {
                                         "Você não tem permissão para acessar este recurso."))
                 )
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         // Infra, Docs e Auth público
                         .requestMatchers(
                                 "/actuator/health",
