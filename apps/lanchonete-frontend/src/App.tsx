@@ -7,6 +7,7 @@ import ProdutoDetalhePage from './features/cardapio/ProdutoDetalhePage'
 import CarrinhoPage from './features/carrinho/CarrinhoPage'
 import CheckoutPage from './features/checkout/CheckoutPage'
 import AcompanharPedidoPage from './features/acompanhamento/AcompanharPedidoPage'
+import PainelBalcaoPage from './features/balcao/PainelBalcaoPage'
 import { LayoutCliente } from './shared/LayoutCliente'
 import { LayoutInterno } from './shared/LayoutInterno'
 import { EmptyState } from './shared/feedback/EmptyState'
@@ -64,7 +65,7 @@ export default function App() {
           path="/balcao"
           element={
             <ProtectedRoute papeis={['BALCAO', 'ADMIN']}>
-              <ModuloEmConstrucao descricao="O Painel do Balcão em tempo real será implementado na T16." />
+              <PainelBalcaoPage />
             </ProtectedRoute>
           }
         />
