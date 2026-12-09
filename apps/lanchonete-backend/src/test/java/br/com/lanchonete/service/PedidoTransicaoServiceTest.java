@@ -58,6 +58,8 @@ class PedidoTransicaoServiceTest {
     private CupomService cupomService;
     @Mock
     private ConfiguracaoLojaService configuracaoLojaService;
+    @Mock
+    private EventoSseService eventoSseService;
 
     private PedidoService pedidoService;
 
@@ -79,7 +81,8 @@ class PedidoTransicaoServiceTest {
                 produtoRepository,
                 usuarioRepository,
                 cupomService,
-                configuracaoLojaService
+                configuracaoLojaService,
+                eventoSseService
         );
 
         balcao1 = criarUsuario(10L, "Balcão 1", "balcao1", PapelUsuario.BALCAO);
