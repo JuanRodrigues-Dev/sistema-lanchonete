@@ -8,6 +8,7 @@ import CarrinhoPage from './features/carrinho/CarrinhoPage'
 import CheckoutPage from './features/checkout/CheckoutPage'
 import AcompanharPedidoPage from './features/acompanhamento/AcompanharPedidoPage'
 import PainelBalcaoPage from './features/balcao/PainelBalcaoPage'
+import FilaCozinhaPage from './features/cozinha/FilaCozinhaPage'
 import { LayoutCliente } from './shared/LayoutCliente'
 import { LayoutInterno } from './shared/LayoutInterno'
 import { EmptyState } from './shared/feedback/EmptyState'
@@ -73,7 +74,7 @@ export default function App() {
           path="/cozinha"
           element={
             <ProtectedRoute papeis={['COZINHA', 'ADMIN']}>
-              <ModuloEmConstrucao descricao="A Fila da Cozinha (KDS) em tempo real será implementada na T17." />
+              <FilaCozinhaPage />
             </ProtectedRoute>
           }
         />
