@@ -5,6 +5,7 @@ import {
   gerarLinkWhatsAppCliente,
   mesclarPedidoNaLista,
   obterProximaAcaoPosConclusao,
+  sincronizarFilaCozinha,
 } from './operacional'
 
 describe('utilitarios operacionais do balcao e cozinha', () => {
@@ -79,5 +80,46 @@ describe('utilitarios operacionais do balcao e cozinha', () => {
 
     const atualizado = mesclarPedidoNaLista(comNovo, { id: 1, status: 'CONFIRMADO' } as Pedido)
     expect(atualizado.map((p) => p.status)).toEqual(['CONFIRMADO', 'CONFIRMADO'])
+  })
+
+  it('sincroniza a fila da cozinha em ordem FIFO de chegada (RN03) e remove ao concluir/cancelar', () => {
+    const presencialSemChegada = {
+      id: 10,
+      status: 'CONFIRMADO',
+      horaChegadaCozinha: null,
+    } as Pedido
+
+    // Pedido presencial ainda não encaminhado não entra na fila
+    expect(sincronizarFilaCozinha([], presencialSemChegada)).toEqual({
+      fila: [],
+      entrouNovoNaFila: false,
+    })
+
+    const pMaisTarde = {
+      id: 11,
+      status: 'CONFIRMADO',
+      horaChegadaCozinha: '2026-12-09T20:10:00Z',
+    } as Pedido
+    const pMaisCedo = {
+      id: 12,
+      status: 'CONFIRMADO',
+      horaChegadaCozinha: '2026-12-09T20:03:00Z',
+    } as Pedido
+
+    const r1 = sincronizarFilaCozinha([], pMaisTarde)
+    expect(r1.entrouNovoNaFila).toBe(true)
+
+    const r2 = sincronizarFilaCozinha(r1.fila, pMaisCedo)
+    expect(r2.entrouNovoNaFila).toBe(true)
+    expect(r2.fila.map((p) => p.id)).toEqual([12, 11])
+
+    // Iniciar preparo de um pedido já presente não sinaliza novo pedido
+    const r3 = sincronizarFilaCozinha(r2.fila, { ...pMaisCedo, status: 'EM_PREPARO' })
+    expect(r3.entrouNovoNaFila).toBe(false)
+    expect(r3.fila[0].status).toBe('EM_PREPARO')
+
+    // Concluir pedido remove imediatamente da fila
+    const r4 = sincronizarFilaCozinha(r3.fila, { ...pMaisCedo, status: 'CONCLUIDO' })
+    expect(r4.fila.map((p) => p.id)).toEqual([11])
   })
 })
