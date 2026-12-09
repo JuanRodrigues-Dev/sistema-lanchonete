@@ -201,3 +201,52 @@ export function mesclarPedidoNaLista(listaAtual: Pedido[], atualizado: Pedido): 
   copia[indice] = atualizado
   return copia
 }
+
+export function isPedidoAtivoNaCozinha(
+  pedido: Pick<Pedido, 'status' | 'horaChegadaCozinha'>,
+): boolean {
+  return (
+    Boolean(pedido.horaChegadaCozinha) &&
+    (pedido.status === 'CONFIRMADO' || pedido.status === 'EM_PREPARO')
+  )
+}
+
+export function ordenarFilaCozinha(pedidos: Pedido[]): Pedido[] {
+  return [...pedidos].sort((a, b) => {
+    const tA = a.horaChegadaCozinha ? new Date(a.horaChegadaCozinha).getTime() : 0
+    const tB = b.horaChegadaCozinha ? new Date(b.horaChegadaCozinha).getTime() : 0
+    if (tA !== tB) return tA - tB
+    return a.id - b.id
+  })
+}
+
+/**
+ * Sincroniza um evento recebido na fila ativa da cozinha mantendo a ordenação FIFO por
+ * horaChegadaCozinha (RN03), removendo pedidos concluídos/cancelados e sinalizando quando
+ * um novo pedido acabou de entrar na fila.
+ */
+export function sincronizarFilaCozinha(
+  filaAtual: Pedido[],
+  pedidoEvento: Pedido,
+): {
+  fila: Pedido[]
+  entrouNovoNaFila: boolean
+} {
+  const jaEstavaNaFila = filaAtual.some((item) => item.id === pedidoEvento.id)
+
+  if (!isPedidoAtivoNaCozinha(pedidoEvento)) {
+    if (!jaEstavaNaFila) {
+      return { fila: filaAtual, entrouNovoNaFila: false }
+    }
+    return {
+      fila: filaAtual.filter((item) => item.id !== pedidoEvento.id),
+      entrouNovoNaFila: false,
+    }
+  }
+
+  const semAntigo = filaAtual.filter((item) => item.id !== pedidoEvento.id)
+  return {
+    fila: ordenarFilaCozinha([...semAntigo, pedidoEvento]),
+    entrouNovoNaFila: !jaEstavaNaFila,
+  }
+}
