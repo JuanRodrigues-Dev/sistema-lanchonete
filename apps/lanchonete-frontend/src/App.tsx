@@ -6,6 +6,7 @@ import CardapioPage from './features/cardapio/CardapioPage'
 import ProdutoDetalhePage from './features/cardapio/ProdutoDetalhePage'
 import CarrinhoPage from './features/carrinho/CarrinhoPage'
 import CheckoutPage from './features/checkout/CheckoutPage'
+import AcompanharPedidoPage from './features/acompanhamento/AcompanharPedidoPage'
 import { LayoutCliente } from './shared/LayoutCliente'
 import { LayoutInterno } from './shared/LayoutInterno'
 import { EmptyState } from './shared/feedback/EmptyState'
@@ -29,18 +30,8 @@ export default function App() {
         <Route path="/produto/:id" element={<ProdutoDetalhePage />} />
         <Route path="/carrinho" element={<CarrinhoPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />
-        <Route
-          path="/pedido/acompanhar"
-          element={
-            <ModuloEmConstrucao descricao="O acompanhamento em tempo real (SSE) será implementado na T15." />
-          }
-        />
-        <Route
-          path="/pedido/:id/acompanhar"
-          element={
-            <ModuloEmConstrucao descricao="O acompanhamento em tempo real (SSE) será implementado na T15." />
-          }
-        />
+        <Route path="/pedido/acompanhar" element={<AcompanharPedidoPage />} />
+        <Route path="/pedido/:id/acompanhar" element={<AcompanharPedidoPage />} />
       </Route>
 
       <Route path="/login" element={<LoginPage />} />
