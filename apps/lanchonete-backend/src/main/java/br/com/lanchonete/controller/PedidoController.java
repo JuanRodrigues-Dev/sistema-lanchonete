@@ -4,12 +4,26 @@ import br.com.lanchonete.config.UsuarioPrincipal;
 import br.com.lanchonete.model.dto.CancelarPedidoClienteRequest;
 import br.com.lanchonete.model.dto.CriarPedidoRequest;
 import br.com.lanchonete.model.dto.PedidoResponse;
+import br.com.lanchonete.model.entity.FormaConsumo;
+import br.com.lanchonete.model.entity.OrigemPedido;
+import br.com.lanchonete.model.entity.StatusPagamento;
+import br.com.lanchonete.model.entity.StatusPedido;
 import br.com.lanchonete.service.PedidoService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.time.LocalDate;
+import java.util.List;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -59,5 +73,60 @@ public class PedidoController {
             @RequestBody @Valid CancelarPedidoClienteRequest request
     ) {
         return ResponseEntity.ok(pedidoService.cancelarPeloCliente(id, request));
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAnyRole('ATENDENTE', 'BALCAO', 'ADMIN')")
+    @Operation(
+            summary = "Listar pedidos com filtros combinados e paginação no servidor (UC17, UC23, UC32)",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public ResponseEntity<Page<PedidoResponse>> listar(
+            @RequestParam(required = false) StatusPedido status,
+            @RequestParam(required = false) StatusPagamento statusPagamento,
+            @RequestParam(required = false) FormaConsumo formaConsumo,
+            @RequestParam(required = false) OrigemPedido origem,
+            @RequestParam(required = false) String clienteTelefone,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
+            @RequestParam(defaultValue = "false") boolean apenasMeus,
+            @ParameterObject @PageableDefault(size = 20, sort = "dataCriacao", direction = Sort.Direction.DESC) Pageable pageable,
+            @AuthenticationPrincipal UsuarioPrincipal principal
+    ) {
+        return ResponseEntity.ok(pedidoService.listar(
+                status,
+                statusPagamento,
+                formaConsumo,
+                origem,
+                clienteTelefone,
+                dataInicio,
+                dataFim,
+                apenasMeus,
+                pageable,
+                principal
+        ));
+    }
+
+    @GetMapping("/fila-cozinha")
+    @PreAuthorize("hasAnyRole('COZINHA', 'BALCAO', 'ADMIN')")
+    @Operation(
+            summary = "Listar fila ativa da cozinha ordenada por horário de chegada (UC25 / RN03)",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public ResponseEntity<List<PedidoResponse>> listarFilaCozinha() {
+        return ResponseEntity.ok(pedidoService.listarFilaCozinha());
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ATENDENTE', 'BALCAO', 'COZINHA', 'ADMIN')")
+    @Operation(
+            summary = "Obter ficha detalhada de um pedido por ID",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public ResponseEntity<PedidoResponse> buscarPorId(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UsuarioPrincipal principal
+    ) {
+        return ResponseEntity.ok(pedidoService.buscarPorId(id, principal));
     }
 }

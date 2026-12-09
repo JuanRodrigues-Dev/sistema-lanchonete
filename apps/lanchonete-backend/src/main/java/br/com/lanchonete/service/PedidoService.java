@@ -4,6 +4,7 @@ import br.com.lanchonete.config.UsuarioPrincipal;
 import br.com.lanchonete.model.dto.CancelarPedidoClienteRequest;
 import br.com.lanchonete.model.dto.ConfiguracaoLojaResponse;
 import br.com.lanchonete.model.dto.CriarPedidoRequest;
+import br.com.lanchonete.model.dto.PedidoFiltro;
 import br.com.lanchonete.model.dto.PedidoResponse;
 import br.com.lanchonete.model.entity.Cliente;
 import br.com.lanchonete.model.entity.Cupom;
@@ -20,12 +21,24 @@ import br.com.lanchonete.model.entity.StatusPedido;
 import br.com.lanchonete.model.entity.Usuario;
 import br.com.lanchonete.repository.ClienteRepository;
 import br.com.lanchonete.repository.PedidoRepository;
+import br.com.lanchonete.repository.PedidoSpecifications;
 import br.com.lanchonete.repository.ProdutoRepository;
 import br.com.lanchonete.repository.UsuarioRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +48,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class PedidoService {
 
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+    private static final int TAMANHO_MAXIMO_PAGINA = 100;
+    private static final List<StatusPedido> STATUS_FILA_COZINHA = List.of(
+            StatusPedido.CONFIRMADO,
+            StatusPedido.EM_PREPARO
+    );
 
     private final PedidoRepository pedidoRepository;
     private final ClienteRepository clienteRepository;
@@ -127,6 +145,82 @@ public class PedidoService {
 
         Pedido salvo = pedidoRepository.save(pedido);
         return PedidoResponse.fromEntity(salvo);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<PedidoResponse> listar(
+            StatusPedido status,
+            StatusPagamento statusPagamento,
+            FormaConsumo formaConsumo,
+            OrigemPedido origem,
+            String clienteTelefone,
+            LocalDate dataInicio,
+            LocalDate dataFim,
+            boolean apenasMeus,
+            Pageable pageable,
+            UsuarioPrincipal principal
+    ) {
+        if (dataInicio != null && dataFim != null && dataFim.isBefore(dataInicio)) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "A data final não pode ser anterior à data inicial."
+            );
+        }
+
+        Long atendenteFiltro = (principal.papel() == PapelUsuario.ATENDENTE || apenasMeus)
+                ? principal.id()
+                : null;
+
+        PedidoFiltro filtro = new PedidoFiltro(
+                status,
+                statusPagamento,
+                formaConsumo,
+                origem,
+                clienteTelefone,
+                dataInicio,
+                dataFim,
+                atendenteFiltro
+        );
+
+        Pageable pageableSeguro = limitarTamanhoPagina(pageable);
+        Page<Pedido> paginaBase = pedidoRepository.findAll(PedidoSpecifications.comFiltro(filtro), pageableSeguro);
+        if (paginaBase.isEmpty()) {
+            return Page.empty(pageableSeguro);
+        }
+
+        List<Long> idsOrdenados = paginaBase.getContent().stream().map(Pedido::getId).toList();
+        Map<Long, Pedido> detalhadosPorId = pedidoRepository.findAllDetalhadosByIdIn(idsOrdenados).stream()
+                .collect(Collectors.toMap(Pedido::getId, Function.identity(), (primeiro, duplicado) -> primeiro));
+
+        List<PedidoResponse> conteudo = idsOrdenados.stream()
+                .map(detalhadosPorId::get)
+                .filter(Objects::nonNull)
+                .map(PedidoResponse::fromEntity)
+                .toList();
+
+        return new PageImpl<>(conteudo, pageableSeguro, paginaBase.getTotalElements());
+    }
+
+    @Transactional(readOnly = true)
+    public List<PedidoResponse> listarFilaCozinha() {
+        return pedidoRepository.findFilaCozinhaDetalhada(STATUS_FILA_COZINHA).stream()
+                .sorted(Comparator.comparing(Pedido::getHoraChegadaCozinha).thenComparing(Pedido::getId))
+                .map(PedidoResponse::fromEntity)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PedidoResponse buscarPorId(Long id, UsuarioPrincipal principal) {
+        Pedido pedido = buscarDetalhadoOuFalhar(id);
+        if (principal.papel() == PapelUsuario.ATENDENTE
+                && (pedido.getUsuarioAtendente() == null
+                || !pedido.getUsuarioAtendente().getId().equals(principal.id()))) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Você só pode visualizar pedidos presenciais registrados por você."
+            );
+        }
+        return PedidoResponse.fromEntity(pedido);
     }
 
     @Transactional(readOnly = true)
@@ -307,5 +401,23 @@ public class PedidoService {
         if (valor == null) return null;
         String limpo = valor.trim();
         return limpo.isEmpty() ? null : limpo;
+    }
+
+    private Pedido buscarDetalhadoOuFalhar(Long id) {
+        return pedidoRepository.findByIdDetalhado(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Pedido #" + id + " não encontrado."
+                ));
+    }
+
+    private Pageable limitarTamanhoPagina(Pageable pageable) {
+        if (pageable == null || pageable.isUnpaged()) {
+            return PageRequest.of(0, 20);
+        }
+        if (pageable.getPageSize() > TAMANHO_MAXIMO_PAGINA) {
+            return PageRequest.of(pageable.getPageNumber(), TAMANHO_MAXIMO_PAGINA, pageable.getSort());
+        }
+        return pageable;
     }
 }
