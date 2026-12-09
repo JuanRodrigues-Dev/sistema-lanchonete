@@ -1,7 +1,9 @@
 package br.com.lanchonete.controller;
 
 import br.com.lanchonete.config.UsuarioPrincipal;
+import br.com.lanchonete.model.dto.AvancarStatusPedidoRequest;
 import br.com.lanchonete.model.dto.CancelarPedidoClienteRequest;
+import br.com.lanchonete.model.dto.CancelarPedidoRequest;
 import br.com.lanchonete.model.dto.CriarPedidoRequest;
 import br.com.lanchonete.model.dto.PedidoResponse;
 import br.com.lanchonete.model.entity.FormaConsumo;
@@ -26,6 +28,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -128,5 +131,91 @@ public class PedidoController {
             @AuthenticationPrincipal UsuarioPrincipal principal
     ) {
         return ResponseEntity.ok(pedidoService.buscarPorId(id, principal));
+    }
+
+    @PatchMapping("/{id}/assumir")
+    @PreAuthorize("hasAnyRole('BALCAO', 'ADMIN')")
+    @Operation(
+            summary = "Assumir atendimento de novo pedido online no balcão (UC18 / RN20)",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public ResponseEntity<PedidoResponse> assumir(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UsuarioPrincipal principal
+    ) {
+        return ResponseEntity.ok(pedidoService.assumir(id, principal));
+    }
+
+    @PatchMapping("/{id}/confirmar")
+    @PreAuthorize("hasAnyRole('BALCAO', 'ADMIN')")
+    @Operation(
+            summary = "Confirmar pedido online e enviá-lo automaticamente à fila da cozinha (UC18)",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public ResponseEntity<PedidoResponse> confirmar(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UsuarioPrincipal principal
+    ) {
+        return ResponseEntity.ok(pedidoService.confirmar(id, principal));
+    }
+
+    @PatchMapping("/{id}/encaminhar-cozinha")
+    @PreAuthorize("hasAnyRole('ATENDENTE', 'BALCAO', 'ADMIN')")
+    @Operation(
+            summary = "Encaminhar pedido presencial confirmado para a fila da cozinha (UC16 / UC34)",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public ResponseEntity<PedidoResponse> encaminharCozinha(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UsuarioPrincipal principal
+    ) {
+        return ResponseEntity.ok(pedidoService.encaminharCozinha(id, principal));
+    }
+
+    @PatchMapping("/{id}/iniciar-preparo")
+    @PreAuthorize("hasAnyRole('COZINHA', 'ADMIN')")
+    @Operation(
+            summary = "Iniciar preparo do pedido na cozinha (UC26)",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public ResponseEntity<PedidoResponse> iniciarPreparo(@PathVariable Long id) {
+        return ResponseEntity.ok(pedidoService.iniciarPreparo(id));
+    }
+
+    @PatchMapping("/{id}/concluir")
+    @PreAuthorize("hasAnyRole('COZINHA', 'ADMIN')")
+    @Operation(
+            summary = "Concluir preparo do pedido na cozinha (UC27)",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public ResponseEntity<PedidoResponse> concluir(@PathVariable Long id) {
+        return ResponseEntity.ok(pedidoService.concluir(id));
+    }
+
+    @PatchMapping("/{id}/avancar-status")
+    @PreAuthorize("hasAnyRole('BALCAO', 'ADMIN')")
+    @Operation(
+            summary = "Avançar status pós-conclusão conforme a forma de consumo (UC24)",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public ResponseEntity<PedidoResponse> avancarStatus(
+            @PathVariable Long id,
+            @RequestBody @Valid AvancarStatusPedidoRequest request
+    ) {
+        return ResponseEntity.ok(pedidoService.avancarStatus(id, request));
+    }
+
+    @PatchMapping("/{id}/cancelar")
+    @PreAuthorize("hasAnyRole('ATENDENTE', 'BALCAO', 'ADMIN')")
+    @Operation(
+            summary = "Cancelar pedido internamente com justificativa obrigatória (UC22 / RN08)",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    public ResponseEntity<PedidoResponse> cancelarInterno(
+            @PathVariable Long id,
+            @RequestBody @Valid CancelarPedidoRequest request,
+            @AuthenticationPrincipal UsuarioPrincipal principal
+    ) {
+        return ResponseEntity.ok(pedidoService.cancelarInterno(id, request, principal));
     }
 }

@@ -1,7 +1,9 @@
 package br.com.lanchonete.service;
 
 import br.com.lanchonete.config.UsuarioPrincipal;
+import br.com.lanchonete.model.dto.AvancarStatusPedidoRequest;
 import br.com.lanchonete.model.dto.CancelarPedidoClienteRequest;
+import br.com.lanchonete.model.dto.CancelarPedidoRequest;
 import br.com.lanchonete.model.dto.ConfiguracaoLojaResponse;
 import br.com.lanchonete.model.dto.CriarPedidoRequest;
 import br.com.lanchonete.model.dto.PedidoFiltro;
@@ -252,6 +254,189 @@ public class PedidoService {
         return PedidoResponse.fromEntity(salvo);
     }
 
+    @Transactional
+    public PedidoResponse assumir(Long id, UsuarioPrincipal principal) {
+        Pedido pedido = buscarDetalhadoOuFalhar(id);
+
+        if (pedido.getStatus() != StatusPedido.NOVO_PEDIDO) {
+            if (pedido.getStatus() == StatusPedido.AGUARDANDO_CONFIRMACAO && pedido.getUsuarioBalcao() != null) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Este pedido já foi assumido por " + pedido.getUsuarioBalcao().getNome() + "."
+                );
+            }
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Apenas pedidos com status NOVO_PEDIDO podem ser assumidos pelo balcão."
+            );
+        }
+
+        Usuario operador = obterUsuarioAtivo(principal);
+        pedido.setStatus(StatusPedido.AGUARDANDO_CONFIRMACAO);
+        pedido.setUsuarioBalcao(operador);
+
+        return PedidoResponse.fromEntity(pedidoRepository.saveAndFlush(pedido));
+    }
+
+    @Transactional
+    public PedidoResponse confirmar(Long id, UsuarioPrincipal principal) {
+        Pedido pedido = buscarDetalhadoOuFalhar(id);
+
+        if (pedido.getStatus() == StatusPedido.NOVO_PEDIDO) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Assuma o atendimento do pedido antes de confirmá-lo."
+            );
+        }
+
+        if (pedido.getStatus() != StatusPedido.AGUARDANDO_CONFIRMACAO) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Apenas pedidos aguardando confirmação podem ser confirmados."
+            );
+        }
+
+        Usuario operador = obterUsuarioAtivo(principal);
+        if (pedido.getUsuarioBalcao() != null
+                && !pedido.getUsuarioBalcao().getId().equals(operador.getId())
+                && operador.getPapel() != PapelUsuario.ADMIN) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Este pedido está sendo atendido por " + pedido.getUsuarioBalcao().getNome() + "."
+            );
+        }
+
+        if (pedido.getUsuarioBalcao() == null) {
+            pedido.setUsuarioBalcao(operador);
+        }
+        pedido.setStatus(StatusPedido.CONFIRMADO);
+        if (pedido.getHoraChegadaCozinha() == null) {
+            pedido.setHoraChegadaCozinha(Instant.now());
+        }
+
+        return PedidoResponse.fromEntity(pedidoRepository.saveAndFlush(pedido));
+    }
+
+    @Transactional
+    public PedidoResponse encaminharCozinha(Long id, UsuarioPrincipal principal) {
+        Pedido pedido = buscarDetalhadoOuFalhar(id);
+
+        if (principal.papel() == PapelUsuario.ATENDENTE
+                && (pedido.getUsuarioAtendente() == null
+                || !pedido.getUsuarioAtendente().getId().equals(principal.id()))) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Você só pode encaminhar pedidos presenciais registrados por você."
+            );
+        }
+
+        if (pedido.getStatus() != StatusPedido.CONFIRMADO) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Apenas pedidos confirmados podem ser encaminhados para a cozinha."
+            );
+        }
+
+        if (pedido.getHoraChegadaCozinha() != null) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Este pedido já foi encaminhado para a cozinha."
+            );
+        }
+
+        pedido.setHoraChegadaCozinha(Instant.now());
+        return PedidoResponse.fromEntity(pedidoRepository.saveAndFlush(pedido));
+    }
+
+    @Transactional
+    public PedidoResponse iniciarPreparo(Long id) {
+        Pedido pedido = buscarDetalhadoOuFalhar(id);
+
+        if (pedido.getStatus() != StatusPedido.CONFIRMADO) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Apenas pedidos confirmados podem iniciar o preparo na cozinha."
+            );
+        }
+
+        if (pedido.getHoraChegadaCozinha() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Este pedido ainda não foi encaminhado para a fila da cozinha."
+            );
+        }
+
+        pedido.setStatus(StatusPedido.EM_PREPARO);
+        return PedidoResponse.fromEntity(pedidoRepository.saveAndFlush(pedido));
+    }
+
+    @Transactional
+    public PedidoResponse concluir(Long id) {
+        Pedido pedido = buscarDetalhadoOuFalhar(id);
+
+        if (pedido.getStatus() != StatusPedido.EM_PREPARO) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Apenas pedidos em preparo podem ser concluídos pela cozinha."
+            );
+        }
+
+        pedido.setStatus(StatusPedido.CONCLUIDO);
+        return PedidoResponse.fromEntity(pedidoRepository.saveAndFlush(pedido));
+    }
+
+    @Transactional
+    public PedidoResponse avancarStatus(Long id, AvancarStatusPedidoRequest request) {
+        Pedido pedido = buscarDetalhadoOuFalhar(id);
+        StatusPedido esperado = proximoStatusPosConclusao(pedido.getFormaConsumo(), pedido.getStatus());
+
+        if (esperado == null || request.status() != esperado) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Transição inválida de " + pedido.getStatus() + " para " + request.status()
+                            + " na modalidade " + pedido.getFormaConsumo() + "."
+            );
+        }
+
+        pedido.setStatus(esperado);
+        return PedidoResponse.fromEntity(pedidoRepository.saveAndFlush(pedido));
+    }
+
+    @Transactional
+    public PedidoResponse cancelarInterno(Long id, CancelarPedidoRequest request, UsuarioPrincipal principal) {
+        Pedido pedido = buscarDetalhadoOuFalhar(id);
+
+        if (principal.papel() == PapelUsuario.ATENDENTE) {
+            boolean proprioPresencial = pedido.getOrigem() == OrigemPedido.PRESENCIAL
+                    && pedido.getUsuarioAtendente() != null
+                    && pedido.getUsuarioAtendente().getId().equals(principal.id());
+            if (!proprioPresencial) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "Atendentes só podem cancelar pedidos presenciais registrados por si mesmos."
+                );
+            }
+        }
+
+        if (!podeSerCanceladoInternamente(pedido.getStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Não é possível cancelar um pedido com status " + pedido.getStatus() + "."
+            );
+        }
+
+        Usuario operador = obterUsuarioAtivo(principal);
+        pedido.setStatus(StatusPedido.CANCELADO);
+        pedido.setMotivoCancelamento(request.motivo().trim());
+        pedido.setDataCancelamento(Instant.now());
+        pedido.setUsuarioCancelamento(operador);
+        if (pedido.getPagamento() != null) {
+            pedido.getPagamento().setStatus(StatusPagamento.CANCELADO);
+        }
+
+        return PedidoResponse.fromEntity(pedidoRepository.saveAndFlush(pedido));
+    }
+
     private Usuario validarOrigemEObterAtendente(
             OrigemPedido origem,
             UsuarioPrincipal principal,
@@ -287,6 +472,41 @@ public class PedidoService {
                         HttpStatus.UNAUTHORIZED,
                         "Usuário autenticado não encontrado ou inativo."
                 ));
+    }
+
+    private Usuario obterUsuarioAtivo(UsuarioPrincipal principal) {
+        if (principal == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Autenticação obrigatória.");
+        }
+        return usuarioRepository.findById(principal.id())
+                .filter(Usuario::isAtivo)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Usuário autenticado não encontrado ou inativo."
+                ));
+    }
+
+    private StatusPedido proximoStatusPosConclusao(FormaConsumo formaConsumo, StatusPedido statusAtual) {
+        return switch (formaConsumo) {
+            case ENTREGA -> switch (statusAtual) {
+                case CONCLUIDO -> StatusPedido.SAIU_PARA_ENTREGA;
+                case SAIU_PARA_ENTREGA -> StatusPedido.ENTREGUE;
+                default -> null;
+            };
+            case RETIRADA -> switch (statusAtual) {
+                case CONCLUIDO -> StatusPedido.AGUARDANDO_RETIRADA;
+                case AGUARDANDO_RETIRADA -> StatusPedido.RETIRADO;
+                default -> null;
+            };
+            case LOCAL -> statusAtual == StatusPedido.CONCLUIDO ? StatusPedido.SERVIDO : null;
+        };
+    }
+
+    private boolean podeSerCanceladoInternamente(StatusPedido statusAtual) {
+        return statusAtual == StatusPedido.NOVO_PEDIDO
+                || statusAtual == StatusPedido.AGUARDANDO_CONFIRMACAO
+                || statusAtual == StatusPedido.CONFIRMADO
+                || statusAtual == StatusPedido.EM_PREPARO;
     }
 
     private void validarDadosCondicionaisDeConsumo(CriarPedidoRequest request) {
