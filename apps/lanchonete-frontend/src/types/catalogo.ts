@@ -6,6 +6,10 @@ export interface Categoria {
   nome: string
 }
 
+export interface CategoriaRequest {
+  nome: string
+}
+
 export interface Produto {
   id: number
   nome: string
@@ -17,12 +21,32 @@ export interface Produto {
   categoria?: Categoria
 }
 
+export interface ProdutoRequest {
+  nome: string
+  descricao?: string | null
+  fotoUrl?: string | null
+  preco: number
+  categoriaId: number
+  disponivel?: boolean | null
+}
+
+export interface ProdutoDisponibilidadeRequest {
+  disponivel: boolean
+}
+
 export interface ConfiguracaoLoja {
   lojaAberta: boolean
   taxaEntregaPadrao: number
   tempoEstimadoMinutos: number
   whatsappLoja?: string | null
   atualizadoEm?: string | null
+}
+
+export interface ConfiguracaoLojaRequest {
+  lojaAberta: boolean
+  taxaEntregaPadrao: number
+  tempoEstimadoMinutos: number
+  whatsappLoja: string
 }
 
 export interface Cupom {
@@ -33,6 +57,19 @@ export interface Cupom {
   dataInicio: string
   dataValidade: string
   valorMinimoPedido: number
+  status: StatusCupom
+}
+
+export interface CupomRequest {
+  codigo: string
+  tipoDesconto: TipoDesconto
+  valorDesconto: number
+  dataInicio: string
+  dataValidade: string
+  valorMinimoPedido?: number | null
+}
+
+export interface CupomStatusRequest {
   status: StatusCupom
 }
 

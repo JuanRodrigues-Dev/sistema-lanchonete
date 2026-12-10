@@ -8,6 +8,24 @@ export interface UsuarioAuth {
   ativo: boolean
 }
 
+export interface UsuarioAdmin extends UsuarioAuth {
+  criadoEm: string
+}
+
+export interface CriarUsuarioRequest {
+  nome: string
+  login: string
+  senha: string
+  papel: PapelUsuario
+}
+
+export interface AtualizarUsuarioRequest {
+  nome?: string
+  papel?: PapelUsuario
+  ativo?: boolean
+  senha?: string
+}
+
 export interface AuthTokenResponse {
   token: string
   refreshToken: string
