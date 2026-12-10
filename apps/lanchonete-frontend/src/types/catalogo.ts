@@ -42,6 +42,13 @@ export interface ConfiguracaoLoja {
   atualizadoEm?: string | null
 }
 
+export interface ConfiguracaoLojaRequest {
+  lojaAberta: boolean
+  taxaEntregaPadrao: number
+  tempoEstimadoMinutos: number
+  whatsappLoja: string
+}
+
 export interface Cupom {
   id: number
   codigo: string

@@ -22,6 +22,8 @@ const FilaCozinhaPage = lazy(() => import('./features/cozinha/FilaCozinhaPage'))
 const CategoriasAdminPage = lazy(() => import('./features/categorias/CategoriasAdminPage'))
 const ProdutosAdminPage = lazy(() => import('./features/produtos/ProdutosAdminPage'))
 const CuponsAdminPage = lazy(() => import('./features/cupons/CuponsAdminPage'))
+const UsuariosAdminPage = lazy(() => import('./features/usuarios/UsuariosAdminPage'))
+const ConfiguracoesLojaAdminPage = lazy(() => import('./features/configuracoes/ConfiguracoesLojaAdminPage'))
 
 function ModuloEmConstrucao({ descricao }: { descricao: string }) {
   return (
@@ -142,7 +144,7 @@ export default function App() {
             path="/admin/usuarios"
             element={
               <ProtectedRoute papeis={['ADMIN']}>
-                <ModuloEmConstrucao descricao="O gerenciamento de usuários da equipe será implementado na T20." />
+                <UsuariosAdminPage />
               </ProtectedRoute>
             }
           />
@@ -150,7 +152,7 @@ export default function App() {
             path="/admin/configuracoes"
             element={
               <ProtectedRoute papeis={['ADMIN']}>
-                <ModuloEmConstrucao descricao="As configurações da loja serão implementadas na T20." />
+                <ConfiguracoesLojaAdminPage />
               </ProtectedRoute>
             }
           />
