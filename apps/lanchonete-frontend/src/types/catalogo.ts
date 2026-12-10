@@ -6,6 +6,10 @@ export interface Categoria {
   nome: string
 }
 
+export interface CategoriaRequest {
+  nome: string
+}
+
 export interface Produto {
   id: number
   nome: string

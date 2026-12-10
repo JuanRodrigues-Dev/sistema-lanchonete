@@ -19,6 +19,7 @@ const NovoPedidoPresencialPage = lazy(
 const MeusPedidosPage = lazy(() => import('./features/atendente/MeusPedidosPage'))
 const PainelBalcaoPage = lazy(() => import('./features/balcao/PainelBalcaoPage'))
 const FilaCozinhaPage = lazy(() => import('./features/cozinha/FilaCozinhaPage'))
+const CategoriasAdminPage = lazy(() => import('./features/categorias/CategoriasAdminPage'))
 
 function ModuloEmConstrucao({ descricao }: { descricao: string }) {
   return (
@@ -123,7 +124,7 @@ export default function App() {
             path="/admin/categorias"
             element={
               <ProtectedRoute papeis={['ADMIN']}>
-                <ModuloEmConstrucao descricao="O cadastro de categorias será implementado na T20." />
+                <CategoriasAdminPage />
               </ProtectedRoute>
             }
           />
