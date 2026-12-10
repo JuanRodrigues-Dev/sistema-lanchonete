@@ -21,6 +21,7 @@ const PainelBalcaoPage = lazy(() => import('./features/balcao/PainelBalcaoPage')
 const FilaCozinhaPage = lazy(() => import('./features/cozinha/FilaCozinhaPage'))
 const CategoriasAdminPage = lazy(() => import('./features/categorias/CategoriasAdminPage'))
 const ProdutosAdminPage = lazy(() => import('./features/produtos/ProdutosAdminPage'))
+const CuponsAdminPage = lazy(() => import('./features/cupons/CuponsAdminPage'))
 
 function ModuloEmConstrucao({ descricao }: { descricao: string }) {
   return (
@@ -133,7 +134,7 @@ export default function App() {
             path="/admin/cupons"
             element={
               <ProtectedRoute papeis={['ADMIN']}>
-                <ModuloEmConstrucao descricao="O gerenciamento de cupons será implementado na T20." />
+                <CuponsAdminPage />
               </ProtectedRoute>
             }
           />

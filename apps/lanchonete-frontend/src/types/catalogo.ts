@@ -53,6 +53,19 @@ export interface Cupom {
   status: StatusCupom
 }
 
+export interface CupomRequest {
+  codigo: string
+  tipoDesconto: TipoDesconto
+  valorDesconto: number
+  dataInicio: string
+  dataValidade: string
+  valorMinimoPedido?: number | null
+}
+
+export interface CupomStatusRequest {
+  status: StatusCupom
+}
+
 export interface ValidarCupomResponse {
   codigo: string
   desconto: number
