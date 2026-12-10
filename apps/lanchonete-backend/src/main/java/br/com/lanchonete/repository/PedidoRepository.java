@@ -1,7 +1,9 @@
 package br.com.lanchonete.repository;
 
+import br.com.lanchonete.model.dto.ResumoPedidoRelatorio;
 import br.com.lanchonete.model.entity.Pedido;
 import br.com.lanchonete.model.entity.StatusPedido;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -61,4 +63,22 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long>, JpaSpecif
             ORDER BY p.horaChegadaCozinha ASC, p.id ASC
             """)
     List<Pedido> findFilaCozinhaDetalhada(@Param("statuses") Collection<StatusPedido> statuses);
+
+    @Query("""
+            SELECT new br.com.lanchonete.model.dto.ResumoPedidoRelatorio(
+                p.status,
+                p.formaConsumo,
+                p.total,
+                pag.formaPagamento,
+                pag.status
+            )
+            FROM Pedido p
+            LEFT JOIN p.pagamento pag
+            WHERE p.dataCriacao >= :inicio
+              AND p.dataCriacao < :fimExclusivo
+            """)
+    List<ResumoPedidoRelatorio> buscarResumosParaRelatorio(
+            @Param("inicio") Instant inicio,
+            @Param("fimExclusivo") Instant fimExclusivo
+    );
 }
