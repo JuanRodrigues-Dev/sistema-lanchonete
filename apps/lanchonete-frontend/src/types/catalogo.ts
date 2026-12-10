@@ -21,6 +21,19 @@ export interface Produto {
   categoria?: Categoria
 }
 
+export interface ProdutoRequest {
+  nome: string
+  descricao?: string | null
+  fotoUrl?: string | null
+  preco: number
+  categoriaId: number
+  disponivel?: boolean | null
+}
+
+export interface ProdutoDisponibilidadeRequest {
+  disponivel: boolean
+}
+
 export interface ConfiguracaoLoja {
   lojaAberta: boolean
   taxaEntregaPadrao: number
