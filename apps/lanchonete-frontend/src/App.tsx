@@ -1,11 +1,9 @@
 import { Suspense, lazy } from 'react'
-import { UtensilsCrossed } from 'lucide-react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { ProtectedRoute } from './features/auth/ProtectedRoute'
 import CardapioPage from './features/cardapio/CardapioPage'
 import { LayoutCliente } from './shared/LayoutCliente'
 import { LayoutInterno } from './shared/LayoutInterno'
-import { EmptyState } from './shared/feedback/EmptyState'
 import { Skeleton } from './shared/feedback/Skeleton'
 
 const ProdutoDetalhePage = lazy(() => import('./features/cardapio/ProdutoDetalhePage'))
@@ -19,21 +17,15 @@ const NovoPedidoPresencialPage = lazy(
 const MeusPedidosPage = lazy(() => import('./features/atendente/MeusPedidosPage'))
 const PainelBalcaoPage = lazy(() => import('./features/balcao/PainelBalcaoPage'))
 const FilaCozinhaPage = lazy(() => import('./features/cozinha/FilaCozinhaPage'))
+const RelatoriosPage = lazy(() => import('./features/relatorios/RelatoriosPage'))
+const PedidosConsultaPage = lazy(() => import('./features/relatorios/PedidosConsultaPage'))
 const CategoriasAdminPage = lazy(() => import('./features/categorias/CategoriasAdminPage'))
 const ProdutosAdminPage = lazy(() => import('./features/produtos/ProdutosAdminPage'))
 const CuponsAdminPage = lazy(() => import('./features/cupons/CuponsAdminPage'))
 const UsuariosAdminPage = lazy(() => import('./features/usuarios/UsuariosAdminPage'))
-const ConfiguracoesLojaAdminPage = lazy(() => import('./features/configuracoes/ConfiguracoesLojaAdminPage'))
-
-function ModuloEmConstrucao({ descricao }: { descricao: string }) {
-  return (
-    <EmptyState
-      icone={<UtensilsCrossed className="h-6 w-6" aria-hidden="true" />}
-      titulo="Módulo em desenvolvimento"
-      descricao={descricao}
-    />
-  )
-}
+const ConfiguracoesLojaAdminPage = lazy(
+  () => import('./features/configuracoes/ConfiguracoesLojaAdminPage'),
+)
 
 function CarregandoRota() {
   return (
@@ -104,7 +96,7 @@ export default function App() {
             path="/admin/relatorios"
             element={
               <ProtectedRoute papeis={['ADMIN']}>
-                <ModuloEmConstrucao descricao="O painel de relatórios gerenciais será implementado na T21." />
+                <RelatoriosPage />
               </ProtectedRoute>
             }
           />
@@ -112,7 +104,7 @@ export default function App() {
             path="/admin/pedidos"
             element={
               <ProtectedRoute papeis={['ADMIN']}>
-                <ModuloEmConstrucao descricao="A consulta histórica paginada será implementada na T21." />
+                <PedidosConsultaPage />
               </ProtectedRoute>
             }
           />
