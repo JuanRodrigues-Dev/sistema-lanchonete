@@ -50,15 +50,32 @@ export default function UsuariosAdminPage() {
   const [editando, setEditando] = useState<UsuarioAdmin | null>(null)
   const [erroOperacao, setErroOperacao] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
-  async function carregar() { try { setUsuarios(await listarUsuariosAdmin()); setErro(null) } catch (e) { setErro(extrairMensagemErro(e, 'Não foi possível carregar os usuários.')) } finally { setCarregando(false) } }
-  useEffect(() => { void carregar() }, [])
+  const [chaveRecarga, setChaveRecarga] = useState(0)
+  useEffect(() => {
+    let ativo = true
+    listarUsuariosAdmin()
+      .then((lista) => {
+        if (!ativo) return
+        setUsuarios(lista)
+        setErro(null)
+      })
+      .catch((e) => {
+        if (ativo) setErro(extrairMensagemErro(e, 'Não foi possível carregar os usuários.'))
+      })
+      .finally(() => {
+        if (ativo) setCarregando(false)
+      })
+    return () => {
+      ativo = false
+    }
+  }, [chaveRecarga])
   const filtrados = useMemo(() => { const termo = busca.trim().toLocaleLowerCase(); return termo ? usuarios.filter((u) => `${u.nome} ${u.login}`.toLocaleLowerCase().includes(termo)) : usuarios }, [busca, usuarios])
   function abrir(usuario: UsuarioAdmin | null) { setEditando(usuario); setErroOperacao(null); setModal(true) }
   async function salvar(payload: CriarUsuarioRequest | AtualizarUsuarioRequest) { setEnviando(true); setErroOperacao(null); try { const salvo = editando ? await atualizarUsuario(editando.id, payload) : await criarUsuario(payload as CriarUsuarioRequest); setUsuarios((atual) => editando ? atual.map((u) => u.id === salvo.id ? salvo : u) : [...atual, salvo].sort((a, b) => a.nome.localeCompare(b.nome))); notificar(editando ? 'Usuário atualizado com sucesso.' : 'Usuário cadastrado com sucesso.'); setModal(false) } catch (e) { setErroOperacao(extrairMensagemErro(e, 'Não foi possível salvar o usuário.')) } finally { setEnviando(false) } }
   async function alternar(usuario: UsuarioAdmin) { if (usuarioAtual?.id === usuario.id) return; try { const salvo = await atualizarUsuario(usuario.id, { ativo: !usuario.ativo }); setUsuarios((atual) => atual.map((u) => u.id === salvo.id ? salvo : u)); notificar(salvo.ativo ? 'Usuário ativado.' : 'Usuário desativado.') } catch (e) { notificar(extrairMensagemErro(e, 'Não foi possível alterar o status.'), 'erro') } }
   return <section className="mx-auto w-full max-w-6xl space-y-6"><div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm font-semibold text-ink-500">Gerencie os acessos da equipe</p><h2 className="mt-1 text-2xl font-extrabold text-ink-900">Usuários</h2></div><button type="button" onClick={() => abrir(null)} className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white"><Plus className="h-4 w-4" aria-hidden="true" />Novo usuário</button></div>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="relative w-full sm:max-w-sm"><Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden="true" /><label htmlFor="busca-usuarios" className="sr-only">Buscar usuário</label><input id="busca-usuarios" className={`${inputClass} pl-9`} placeholder="Buscar por nome ou login" value={busca} onChange={(e) => setBusca(e.target.value)} /></div><span className="text-sm font-semibold text-ink-500">{filtrados.length} usuário(s)</span></div>
-    {erro && <div className="space-y-3"><AlertMessage mensagem={erro} /><button type="button" onClick={() => { setCarregando(true); void carregar() }} className="rounded-lg bg-brand-600 px-3 py-2 text-sm font-bold text-white">Tentar novamente</button></div>}
+    {erro && <div className="space-y-3"><AlertMessage mensagem={erro} /><button type="button" onClick={() => { setCarregando(true); setChaveRecarga((c) => c + 1) }} className="rounded-lg bg-brand-600 px-3 py-2 text-sm font-bold text-white">Tentar novamente</button></div>}
     {!erro && carregando && <div className="space-y-3"><Skeleton className="h-16 w-full rounded-xl" /><Skeleton className="h-16 w-full rounded-xl" /></div>}
     {!erro && !carregando && filtrados.length === 0 && <EmptyState icone={<UserRound className="h-6 w-6" aria-hidden="true" />} titulo={busca ? 'Nenhum usuário encontrado' : 'Nenhum usuário cadastrado'} descricao={busca ? 'Tente outro termo.' : 'Cadastre o primeiro usuário da equipe.'} />}
     {!erro && !carregando && filtrados.length > 0 && <><div className="hidden overflow-hidden rounded-2xl border border-surface-border bg-surface-card md:block"><table className="w-full text-left text-sm"><thead className="border-b border-surface-border bg-surface-bg text-xs uppercase text-ink-500"><tr><th className="px-5 py-3">Usuário</th><th className="px-5 py-3">Papel</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Ações</th></tr></thead><tbody className="divide-y divide-surface-border">{filtrados.map((u) => <tr key={u.id}><td className="px-5 py-4"><strong>{u.nome}</strong><span className="ml-2 text-ink-400">@{u.login}</span></td><td className="px-5 py-4">{rotulos[u.papel]}</td><td className="px-5 py-4"><span className={u.ativo ? 'font-bold text-green-700' : 'font-bold text-ink-400'}>{u.ativo ? 'Ativo' : 'Inativo'}</span></td><td className="px-5 py-4"><div className="flex justify-end gap-2"><button type="button" onClick={() => abrir(u)} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-bold text-ink-600"><Edit2 className="h-3.5 w-3.5" aria-hidden="true" />Editar</button><button type="button" onClick={() => void alternar(u)} disabled={usuarioAtual?.id === u.id} title={usuarioAtual?.id === u.id ? 'Você não pode desativar sua própria conta' : undefined} className="rounded-lg px-2.5 py-2 text-xs font-bold text-brand-700 disabled:cursor-not-allowed disabled:opacity-40">{u.ativo ? 'Desativar' : 'Ativar'}</button></div></td></tr>)}</tbody></table></div><div className="grid gap-3 md:hidden">{filtrados.map((u) => <article key={u.id} className="rounded-2xl border border-surface-border bg-surface-card p-4"><div className="flex justify-between gap-3"><div><h3 className="font-extrabold">{u.nome}</h3><p className="text-sm text-ink-500">@{u.login} · {rotulos[u.papel]}</p></div><span className={u.ativo ? 'text-xs font-bold text-green-700' : 'text-xs font-bold text-ink-400'}>{u.ativo ? 'Ativo' : 'Inativo'}</span></div><div className="mt-4 flex gap-2 border-t border-surface-border pt-3"><button type="button" onClick={() => abrir(u)} className="flex-1 rounded-lg border border-surface-border px-2.5 py-2 text-xs font-bold">Editar</button><button type="button" onClick={() => void alternar(u)} disabled={usuarioAtual?.id === u.id} className="flex-1 rounded-lg border border-brand-600/20 px-2.5 py-2 text-xs font-bold text-brand-700 disabled:opacity-40">{u.ativo ? 'Desativar' : 'Ativar'}</button></div></article>)}</div></>}
