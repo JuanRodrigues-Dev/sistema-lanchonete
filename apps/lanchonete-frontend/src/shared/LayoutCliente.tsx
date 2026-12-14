@@ -15,33 +15,12 @@ import logoExplosao from '../assets/logo-explosao-de-sabor.jpg'
 import { obterConfiguracaoLoja } from '../features/cardapio/catalogoService'
 import { useCarrinho } from '../features/carrinho/useCarrinho'
 import type { ConfiguracaoLoja } from '../types/catalogo'
-import { extrairDigitosTelefone, formatarTelefone } from './telefone'
+import { cn } from './cn'
+import { construirWhatsAppLoja, formatarMoeda } from './formatacao'
 
 const ANO_ATUAL = new Date().getFullYear()
-const FORMATADOR_MOEDA = new Intl.NumberFormat('pt-BR', {
-  style: 'currency',
-  currency: 'BRL',
-})
-
-function formatarMoeda(valor: number): string {
-  return FORMATADOR_MOEDA.format(Number(valor) || 0)
-}
-
-function construirWhatsAppLoja(whatsappBruto?: string | null): {
-  rotulo: string
-  url: string
-} | null {
-  if (!whatsappBruto) return null
-  const digitos = extrairDigitosTelefone(whatsappBruto)
-  if (digitos.length < 10 || digitos.length > 15) return null
-
-  const comDdi = digitos.length <= 11 ? `55${digitos}` : digitos
-  const texto = 'Olá! Gostaria de tirar uma dúvida sobre o cardápio da Explosão de Sabor.'
-  return {
-    rotulo: formatarTelefone(digitos.length > 11 && digitos.startsWith('55') ? digitos.slice(2) : digitos),
-    url: `https://wa.me/${comDdi}?text=${encodeURIComponent(texto)}`,
-  }
-}
+const MENSAGEM_WHATSAPP_LOJA =
+  'Olá! Gostaria de tirar uma dúvida sobre o cardápio da Explosão de Sabor.'
 
 export function LayoutCliente() {
   const { quantidadeTotal, total } = useCarrinho()
@@ -66,7 +45,7 @@ export function LayoutCliente() {
   const isHome = location.pathname === '/'
   const exibirBarraFlutuanteMobile =
     quantidadeTotal > 0 && (isHome || location.pathname.startsWith('/produto/'))
-  const whatsappInfo = construirWhatsAppLoja(configLoja?.whatsappLoja)
+  const whatsappInfo = construirWhatsAppLoja(configLoja?.whatsappLoja, MENSAGEM_WHATSAPP_LOJA)
 
   function irParaSecaoHome(idSecao: string) {
     if (isHome) {
@@ -89,9 +68,16 @@ export function LayoutCliente() {
 
   return (
     <div className="flex min-h-screen flex-col bg-surface-bg text-ink-900">
+      <a
+        href="#conteudo-principal"
+        className="sr-only fixed top-3 left-3 z-50 rounded-xl bg-cheddar-500 px-4 py-2 text-xs font-extrabold text-ink-900 shadow-lg focus:not-sr-only"
+      >
+        Pular para o conteúdo principal
+      </a>
+
       {/* Header escuro estilo hamburgueria artesanal */}
       <header className="sticky top-0 z-30 border-b border-white/10 bg-brand-950 text-white shadow-lg">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-6">
           <Link
             to="/"
             onClick={() => {
@@ -124,11 +110,12 @@ export function LayoutCliente() {
               onClick={() => {
                 if (isHome) window.scrollTo({ top: 0, behavior: 'smooth' })
               }}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold whitespace-nowrap transition active:scale-[0.98]',
                 isHome
                   ? 'bg-cheddar-500 text-ink-900 shadow-xs'
-                  : 'text-white/85 hover:bg-white/10 hover:text-white'
-              }`}
+                  : 'text-white/85 hover:bg-white/10 hover:text-white',
+              )}
             >
               <Home className="h-3.5 w-3.5" aria-hidden="true" />
               Início
@@ -195,11 +182,11 @@ export function LayoutCliente() {
             {quantidadeTotal > 0 ? (
               <Link
                 to="/carrinho"
-                className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-4 py-2 text-xs font-extrabold text-white shadow-md ring-1 ring-white/15 transition hover:bg-brand-500 sm:px-5 sm:py-2.5 sm:text-sm"
+                className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-4 py-2 text-xs font-extrabold whitespace-nowrap text-white shadow-md ring-1 ring-white/15 transition active:scale-[0.98] hover:bg-brand-500 sm:px-5 sm:py-2.5 sm:text-sm"
               >
                 <ShoppingCart className="h-4 w-4" aria-hidden="true" />
                 <span>Carrinho</span>
-                <span className="rounded-full bg-cheddar-500 px-2 py-0.5 text-xs font-black text-ink-900">
+                <span className="rounded-full bg-cheddar-500 px-2 py-0.5 text-xs font-black tabular-nums text-ink-900">
                   {quantidadeTotal} • {formatarMoeda(total)}
                 </span>
               </Link>
@@ -207,10 +194,10 @@ export function LayoutCliente() {
               <button
                 type="button"
                 onClick={handleCtaPrincipalTopo}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-brand-600 px-4 py-2 text-xs font-extrabold text-white shadow-md ring-1 ring-white/15 transition hover:bg-brand-500 sm:px-5 sm:py-2.5 sm:text-sm"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-brand-600 px-4 py-2 text-xs font-extrabold whitespace-nowrap text-white shadow-md ring-1 ring-white/15 transition active:scale-[0.98] hover:bg-brand-500 sm:px-5 sm:py-2.5 sm:text-sm"
               >
                 <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-                <span>Faça seu pedido</span>
+                <span>Fazer pedido</span>
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
@@ -220,11 +207,11 @@ export function LayoutCliente() {
 
       {/* Conteúdo principal: full-bleed na Home e centralizado nas demais páginas */}
       {isHome ? (
-        <main className="w-full flex-1">
+        <main id="conteudo-principal" className="w-full flex-1">
           <Outlet />
         </main>
       ) : (
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+        <main id="conteudo-principal" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
           <Outlet />
         </main>
       )}
@@ -262,7 +249,9 @@ export function LayoutCliente() {
             />
             <div>
               <p className="text-base font-black tracking-tight text-white">Explosão de Sabor</p>
-              <p className="text-sm font-bold text-cheddar-400 italic">Sempre com você!</p>
+              <p className="pb-0.5 text-sm leading-snug font-bold text-cheddar-400 italic">
+                Sempre com você!
+              </p>
               <p className="mt-1 text-xs text-white/60">Pedidos online rápidos e sem cadastro.</p>
             </div>
           </div>
