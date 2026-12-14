@@ -3,6 +3,8 @@ package br.com.lanchonete.config;
 import br.com.lanchonete.model.entity.PapelUsuario;
 import br.com.lanchonete.model.entity.Usuario;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +44,17 @@ class JwtServiceTest {
         String adulterado = token.substring(0, token.length() - 2) + "xx";
 
         assertThat(jwtService.validarAccessToken(adulterado)).isEmpty();
+    }
+
+    @Test
+    void deveRejeitarTokenComHeaderAdulterado() {
+        String token = jwtService.gerarAccessToken(usuario);
+        String[] partes = token.split("\\.");
+        String headerAlgNone = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("{\"alg\":\"none\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
+        String tokenAdulterado = headerAlgNone + "." + partes[1] + "." + partes[2];
+
+        assertThat(jwtService.validarAccessToken(tokenAdulterado)).isEmpty();
     }
 
     @Test
