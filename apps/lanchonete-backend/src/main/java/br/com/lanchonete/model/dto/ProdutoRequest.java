@@ -4,6 +4,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
@@ -16,6 +17,10 @@ public record ProdutoRequest(
         String descricao,
 
         @Size(max = 255, message = "A URL da foto deve ter no máximo 255 caracteres.")
+        @Pattern(
+                regexp = "^(|https?://\\S+|/images/[a-zA-Z0-9._-]+)$",
+                message = "A URL da foto deve iniciar com http://, https:// ou /images/."
+        )
         String fotoUrl,
 
         @NotNull(message = "O preço do produto é obrigatório.")

@@ -111,7 +111,8 @@ public record PedidoResponse(
             StatusPagamento status,
             BigDecimal valor,
             BigDecimal trocoPara,
-            Instant dataConfirmacao
+            Instant dataConfirmacao,
+            UsuarioResumoResponse usuarioResponsavel
     ) {
         public static PagamentoResponse fromEntity(Pagamento pagamento) {
             return new PagamentoResponse(
@@ -120,7 +121,8 @@ public record PedidoResponse(
                     pagamento.getStatus(),
                     pagamento.getValor(),
                     pagamento.getTrocoPara(),
-                    pagamento.getDataConfirmacao()
+                    pagamento.getDataConfirmacao(),
+                    UsuarioResumoResponse.fromEntity(pagamento.getUsuarioResponsavel())
             );
         }
     }

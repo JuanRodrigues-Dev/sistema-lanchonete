@@ -29,3 +29,9 @@ Thumbs.db
 *.log
 npm-debug.log*
 nul
+
+# Ferramentas locais de agentes de IA e pastas temporárias
+.agent/
+.agents/
+.temp/
+.temp_ag_kit/

@@ -43,6 +43,7 @@ export interface PagamentoPedido {
   valor: number
   trocoPara?: number | null
   dataConfirmacao?: string | null
+  usuarioResponsavel?: UsuarioResumo | null
 }
 
 export interface Pedido {
@@ -97,4 +98,52 @@ export interface CriarPedidoPayload {
     complemento?: string
     pontoReferencia?: string
   }
+}
+
+export type AcaoEventoPedido =
+  | 'CRIADO'
+  | 'ASSUMIDO'
+  | 'CONFIRMADO'
+  | 'ENCAMINHADO_COZINHA'
+  | 'EM_PREPARO'
+  | 'CONCLUIDO'
+  | 'STATUS_AVANCADO'
+  | 'CANCELADO'
+  | 'PAGAMENTO_ATUALIZADO'
+
+export interface EventoPedidoSse {
+  acao: AcaoEventoPedido
+  pedidoId: number
+  status: StatusPedido
+  statusPagamento?: StatusPagamento | null
+  origem: OrigemPedido
+  horaChegadaCozinha?: string | null
+  pedido: Pedido
+  timestamp: string
+}
+
+export interface MetadadosPagina {
+  size: number
+  number: number
+  totalElements: number
+  totalPages: number
+}
+
+export interface PaginaPedidos {
+  content: Pedido[]
+  page: MetadadosPagina
+}
+
+export interface FiltroListarPedidos {
+  status?: StatusPedido
+  statusPagamento?: StatusPagamento
+  formaConsumo?: FormaConsumo
+  origem?: OrigemPedido
+  clienteTelefone?: string
+  dataInicio?: string
+  dataFim?: string
+  apenasMeus?: boolean
+  page?: number
+  size?: number
+  sort?: string
 }

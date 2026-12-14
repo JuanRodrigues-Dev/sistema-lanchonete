@@ -140,6 +140,13 @@ export function LayoutInterno() {
 
   return (
     <div className="min-h-screen bg-surface-bg text-ink-900 lg:grid lg:grid-cols-[260px_1fr]">
+      <a
+        href="#conteudo-painel"
+        className="sr-only fixed top-3 left-3 z-50 rounded-xl bg-cheddar-500 px-4 py-2 text-xs font-extrabold text-ink-900 shadow-lg focus:not-sr-only"
+      >
+        Pular para o conteúdo do painel
+      </a>
+
       {/* Barra superior mobile (< lg) */}
       <div className="flex items-center justify-between bg-brand-950 px-4 py-3 text-white lg:hidden">
         <div className="flex items-center gap-2.5">
@@ -241,7 +248,7 @@ export function LayoutInterno() {
         <header className="border-b border-surface-border bg-surface-card px-6 py-4">
           <h1 className="text-xl font-extrabold tracking-tight text-ink-900">{tituloAtual}</h1>
         </header>
-        <main className="flex-1 p-6">
+        <main id="conteudo-painel" className="flex-1 p-6">
           <Outlet />
         </main>
       </div>
