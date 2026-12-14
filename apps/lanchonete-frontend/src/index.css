@@ -36,6 +36,17 @@
   --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
 }
 
+@keyframes entrar-suave {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -46,5 +57,41 @@
   #root {
     min-height: 100%;
     font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-cheddar-500);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .animate-entrar {
+    animation: entrar-suave 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-entrar-atraso {
+    animation: entrar-suave 420ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-entrar,
+  .animate-entrar-atraso {
+    animation: none;
   }
 }
