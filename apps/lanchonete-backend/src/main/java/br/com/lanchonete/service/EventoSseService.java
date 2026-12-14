@@ -11,11 +11,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Service
@@ -27,6 +29,8 @@ public class EventoSseService {
     public static final String CANAL_COZINHA = "cozinha";
     private static final String PREFIXO_CANAL_PEDIDO = "pedido:";
     private static final long SSE_TIMEOUT_MS = 30L * 60L * 1000L; // 30 minutos
+    private static final int MAX_EMITTERS_POR_CANAL = 100;
+    private static final int MAX_EMITTERS_TOTAL = 500;
 
     private final Map<String, CopyOnWriteArrayList<SseEmitter>> canais = new ConcurrentHashMap<>();
 
@@ -79,6 +83,15 @@ public class EventoSseService {
     }
 
     private SseEmitter registrarEmitter(String canal) {
+        int totalAtivos = canais.values().stream().mapToInt(List::size).sum();
+        if (totalAtivos >= MAX_EMITTERS_TOTAL || contarInscritos(canal) >= MAX_EMITTERS_POR_CANAL) {
+            log.warn("Limite de conexões SSE atingido (canal={}, totalAtivos={}).", canal, totalAtivos);
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Limite de conexões em tempo real atingido. Tente novamente em instantes."
+            );
+        }
+
         SseEmitter emitter = createEmitter();
         CopyOnWriteArrayList<SseEmitter> inscritos = canais.computeIfAbsent(
                 canal, chave -> new CopyOnWriteArrayList<>()

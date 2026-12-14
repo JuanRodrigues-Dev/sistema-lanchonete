@@ -6,9 +6,11 @@ RUN mvn -B dependency:go-offline
 COPY src ./src
 RUN mvn -B clean package -DskipTests
 
-# Etapa 2: imagem final, somente com o Java Runtime para executar
+# Etapa 2: imagem final enxuta executada como usuário não-root (OWASP A02)
 FROM eclipse-temurin:21-jre
+RUN groupadd --system appgroup && useradd --system --gid appgroup --no-create-home appuser
 WORKDIR /app
-COPY --from=build /app/target/*.jar app.jar
+COPY --from=build --chown=appuser:appgroup /app/target/*.jar app.jar
+USER appuser
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
