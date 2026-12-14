@@ -1,9 +1,10 @@
 import { Suspense, lazy } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Route, Routes } from 'react-router-dom'
 import { ProtectedRoute } from './features/auth/ProtectedRoute'
 import CardapioPage from './features/cardapio/CardapioPage'
 import { LayoutCliente } from './shared/LayoutCliente'
 import { LayoutInterno } from './shared/LayoutInterno'
+import NotFoundPage from './shared/NotFoundPage'
 import { Skeleton } from './shared/feedback/Skeleton'
 
 const ProdutoDetalhePage = lazy(() => import('./features/cardapio/ProdutoDetalhePage'))
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/pedido/acompanhar" element={<AcompanharPedidoPage />} />
           <Route path="/pedido/:id/acompanhar" element={<AcompanharPedidoPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
 
         <Route path="/login" element={<LoginPage />} />
@@ -149,8 +151,6 @@ export default function App() {
             }
           />
         </Route>
-
-        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
   )
