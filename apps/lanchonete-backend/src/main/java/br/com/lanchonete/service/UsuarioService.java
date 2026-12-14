@@ -9,6 +9,8 @@ import br.com.lanchonete.model.entity.Usuario;
 import br.com.lanchonete.repository.RefreshTokenRepository;
 import br.com.lanchonete.repository.UsuarioRepository;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -17,6 +19,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class UsuarioService {
+
+    private static final Logger log = LoggerFactory.getLogger(UsuarioService.class);
 
     private final UsuarioRepository usuarioRepository;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -57,6 +61,7 @@ public class UsuarioService {
         );
 
         Usuario salvo = usuarioRepository.save(novo);
+        log.info("Usuário interno criado: id={}, login='{}', papel={}.", salvo.getId(), salvo.getLogin(), salvo.getPapel());
         return UsuarioResponse.fromEntity(salvo);
     }
 
@@ -119,6 +124,15 @@ public class UsuarioService {
         if (desativouAgora || Boolean.FALSE.equals(request.ativo())) {
             refreshTokenRepository.revokeAllActiveByUsuarioId(salvo.getId());
         }
+
+        log.warn(
+                "Usuário interno atualizado por adminId={}: alvoId={}, papel={}, ativo={}, senhaAlterada={}.",
+                adminAutenticado != null ? adminAutenticado.id() : null,
+                salvo.getId(),
+                salvo.getPapel(),
+                salvo.isAtivo(),
+                request.senha() != null && !request.senha().isBlank()
+        );
 
         return UsuarioResponse.fromEntity(salvo);
     }

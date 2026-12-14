@@ -25,6 +25,8 @@ public class JwtService {
     private static final String HEADER_JSON = "{\"alg\":\"HS256\",\"typ\":\"JWT\"}";
     private static final Base64.Encoder BASE64_URL_ENCODER = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder BASE64_URL_DECODER = Base64.getUrlDecoder();
+    private static final String EXPECTED_HEADER_ENCODED =
+            BASE64_URL_ENCODER.encodeToString(HEADER_JSON.getBytes(StandardCharsets.UTF_8));
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final byte[] secretBytes;
@@ -72,6 +74,12 @@ public class JwtService {
         }
         String[] partes = token.split("\\.");
         if (partes.length != 3) {
+            return Optional.empty();
+        }
+        if (!MessageDigest.isEqual(
+                EXPECTED_HEADER_ENCODED.getBytes(StandardCharsets.UTF_8),
+                partes[0].getBytes(StandardCharsets.UTF_8)
+        )) {
             return Optional.empty();
         }
 

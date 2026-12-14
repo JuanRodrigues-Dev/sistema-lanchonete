@@ -12,6 +12,8 @@ import br.com.lanchonete.model.entity.Usuario;
 import br.com.lanchonete.repository.RefreshTokenRepository;
 import br.com.lanchonete.repository.UsuarioRepository;
 import java.time.Instant;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -21,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class AuthService {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
     private static final String CREDENCIAIS_INVALIDAS = "Usuário ou senha inválidos.";
     private static final String REFRESH_INVALIDO = "Refresh token inválido, expirado ou revogado.";
 
@@ -45,9 +48,13 @@ public class AuthService {
     public AuthTokenResponse login(LoginRequest request) {
         String loginNormalizado = request.login().trim().toLowerCase();
         Usuario usuario = usuarioRepository.findByLogin(loginNormalizado)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, CREDENCIAIS_INVALIDAS));
+                .orElseThrow(() -> {
+                    log.warn("Tentativa de login falhou para login inexistente '{}'.", loginNormalizado);
+                    return new ResponseStatusException(HttpStatus.UNAUTHORIZED, CREDENCIAIS_INVALIDAS);
+                });
 
         if (!usuario.isAtivo() || !passwordEncoder.matches(request.senha(), usuario.getSenhaHash())) {
+            log.warn("Tentativa de login rejeitada para usuarioId={} (ativo={}).", usuario.getId(), usuario.isAtivo());
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, CREDENCIAIS_INVALIDAS);
         }
 
@@ -64,6 +71,7 @@ public class AuthService {
 
         // Detecção de reuso de refresh token revogado: revoga todas as sessões ativas do usuário
         if (existente.isRevogado()) {
+            log.warn("Reuso de refresh token revogado detectado para usuarioId={}. Revogando sessões ativas.", usuario.getId());
             refreshTokenRepository.revokeAllActiveByUsuarioId(usuario.getId());
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, REFRESH_INVALIDO);
         }
