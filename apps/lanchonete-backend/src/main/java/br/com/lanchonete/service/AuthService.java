@@ -61,7 +61,7 @@ public class AuthService {
         return emitirParDeTokens(usuario);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ResponseStatusException.class)
     public AuthTokenResponse refresh(RefreshRequest request) {
         String tokenHash = jwtService.hashRefreshToken(request.refreshToken().trim());
         RefreshToken existente = refreshTokenRepository.findByTokenHashWithUsuario(tokenHash)
