@@ -13,7 +13,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-lanchonete_app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lanchonete123}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - lanchonete_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -40,7 +40,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-lanchonete_app}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-lanchonete123}
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
   frontend:
     build: ./apps/lanchonete-frontend
